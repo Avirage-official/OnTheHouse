@@ -1,3 +1,5 @@
+import Logo from "./Logo";
+
 const steps = [
   {
     title: "Pick a gig",
@@ -46,10 +48,7 @@ export default function Home() {
     <>
       <div className="wrap">
         <nav className="nav" aria-label="Main">
-          <a className="logo" href="#top">
-            <i aria-hidden="true" />
-            OnTheHouse
-          </a>
+          <Logo />
           <ul>
             <li>
               <a href="#how">How it works</a>
@@ -64,8 +63,8 @@ export default function Home() {
               <a href="#venues">For venues</a>
             </li>
           </ul>
-          <a className="btn alt" href="#how">
-            How it works
+          <a className="btn alt" href="/enter">
+            Log in
           </a>
         </nav>
 
@@ -83,11 +82,11 @@ export default function Home() {
               show up, film it, and get approved.
             </p>
             <div className="cta">
-              <a className="btn" href="#how">
-                See how it works
+              <a className="btn" href="/enter">
+                Open the door
               </a>
-              <a className="btn alt" href="#venues">
-                I run a venue
+              <a className="btn alt" href="#how">
+                See how it works
               </a>
             </div>
           </div>
