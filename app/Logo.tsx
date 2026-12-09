@@ -8,7 +8,8 @@ export default function Logo() {
   const count = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function onClick() {
+  function onClick(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
     count.current += 1;
     if (timer.current) clearTimeout(timer.current);
     if (count.current >= 5) {
