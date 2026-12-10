@@ -21,6 +21,7 @@ export default async function Home() {
   if (p && (p.role === "super_admin" || p.role === "reviewer")) redirect("/admin");
 
   if (p && p.role === "creator" && p.status === "active" && !p.onboarded_at) redirect("/onboarding");
+  if (p && p.role === "creator" && p.status === "active") redirect("/profile");
   const photo = await avatarUrl(supabase, p?.avatar_path);
   const name = p?.full_name || user.email;
   return (
