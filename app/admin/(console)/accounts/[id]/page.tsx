@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { first, when } from "@/lib/format";
 import Flash from "../../../Flash";
-import { adjustPoints, eraseAccount, extendDeadline, resetCode, sendResetEmail, setAccountStatus } from "../../actions";
+import { avatarUrl } from "@/lib/avatars";
+import { adjustPoints, eraseAccount, extendDeadline, removeAvatar, resetCode, sendResetEmail, setAccountStatus } from "../../actions";
 
 type Claim = {
   id: string; code: string; status: string; accepted_at: string; submit_deadline: string | null;
@@ -23,7 +24,7 @@ export default async function AccountDetail({
 
   const { data: p } = await supabase
     .from("profiles")
-    .select("id,role,status,email,full_name,handle,points,tier,closed_reason,created_at")
+    .select("id,role,status,email,full_name,handle,points,tier,closed_reason,created_at,avatar_path,bio,instagram,tiktok,city,phone,interests,onboarded_at")
     .eq("id", id)
     .maybeSingle();
   if (!p) notFound();
@@ -53,6 +54,7 @@ export default async function AccountDetail({
     .eq("user_id", id);
   const venues = (venueRows ?? []) as unknown as { staff_role: string; venues: { id: string; name: string } | { id: string; name: string }[] | null }[];
 
+  const photo = await avatarUrl(supabase, p.avatar_path);
   const name = erased ? "Erased account" : p.full_name || p.handle || p.email || "Account";
 
   return (
@@ -67,6 +69,34 @@ export default async function AccountDetail({
           {isCreator && <> · {p.tier} tier · {p.points} points</>}
         </p>
         <p className="small">{p.email ?? "No email on file"} · joined {when(p.created_at)}</p>
+        {isCreator && !erased && (
+          <div className="profbox">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt="" />
+            ) : (
+              <span className="nophoto">No photo</span>
+            )}
+            <div>
+              <p className="small">
+                {p.handle || "No handle"} · {p.city || "No city"} · {p.onboarded_at ? "onboarded" : "not onboarded yet"}
+              </p>
+              {p.bio && <p className="small">{p.bio}</p>}
+              <p className="small">
+                {p.instagram ? `Instagram: ${p.instagram}` : "No Instagram"} · {p.tiktok ? `TikTok: ${p.tiktok}` : "No TikTok"}
+                {p.phone ? ` · ${p.phone}` : ""}
+              </p>
+              {(p.interests?.length ?? 0) > 0 && <p className="small">Films: {p.interests.join(", ")}</p>}
+              {photo && (
+                <form action={removeAvatar} className="inline-form">
+                  <input type="hidden" name="id" value={p.id} />
+                  <input name="reason" placeholder="Reason" />
+                  <button className="btn alt sm" type="submit">Remove photo</button>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
         {p.closed_reason && !erased && <p className="small"><b>Reason:</b> {p.closed_reason}</p>}
         {venues.map((v, i) => {
           const vv = first(v.venues);

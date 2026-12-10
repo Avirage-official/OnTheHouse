@@ -1284,3 +1284,12 @@ code {
   padding: 1px 6px;
   border-radius: 6px;
 }
+
+.profbox { display: flex; gap: 16px; align-items: flex-start; margin: 14px 0; }
+.profbox img, .profbox .nophoto {
+  width: 84px; height: 105px; flex: none; object-fit: cover;
+  border: 3px solid var(--ink); border-radius: 42px 42px 12px 12px; background: var(--paper);
+  display: flex; align-items: center; justify-content: center; font-size: 13px; text-align: center;
+}
+.inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.inline-form input { font: inherit; padding: 8px 10px; border: var(--line); border-radius: 12px; background: #fff; }

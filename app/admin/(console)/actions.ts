@@ -184,3 +184,17 @@ export async function sendResetEmail(formData: FormData) {
     await svc.from("audit_log").insert({ action: "reset_email_sent", entity: "profile", entity_id: id });
   });
 }
+
+// Removes an unsuitable profile photo. The creator must add a new one to take more gigs.
+export async function removeAvatar(formData: FormData) {
+  const id = s(formData, "id");
+  await run(`/admin/accounts/${id}`, "Photo removed", async () => {
+    const supabase = await createClient();
+    const { data: path, error } = await supabase.rpc("admin_remove_avatar", {
+      p_user: id,
+      p_reason: s(formData, "reason") || null,
+    });
+    if (error) throw new Error(error.message);
+    if (path) await createServiceClient().storage.from("avatars").remove([String(path)]);
+  });
+}
