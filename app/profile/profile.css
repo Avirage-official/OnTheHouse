@@ -34,12 +34,13 @@
 .pf-note { margin-top: 14px; font-size: 14px; line-height: 1.45; color: #f1dcb4; }
 .pf-card { padding: 20px; }
 .pf-card-h h2 { margin: 0 0 12px; font: 400 22px/1.1 var(--font-display), sans-serif; }
-.pf-track { display: flex; gap: 4px; }
-.pf-track i { flex: 1; height: 12px; border-radius: 6px; background: rgba(43,27,18,.14); }
-.pf-track i.neg.on { background: #e8432e; }
-.pf-track i.zero { background: rgba(43,27,18,.5); }
-.pf-track i.pos.on { background: #1e6b43; }
-.pf-scale { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--mut); }
+.pf-track { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(43,27,18,.12); }
+.pf-neg { width: 20%; display: flex; justify-content: flex-end; border-right: 2px solid rgba(43,27,18,.5); background: rgba(232,67,46,.18); }
+.pf-neg i { background: #e8432e; }
+.pf-pos { width: 80%; }
+.pf-pos i { display: block; height: 100%; background: #1e6b43; border-radius: 0 7px 7px 0; }
+.pf-neg i, .pf-pos i { display: block; height: 100%; }
+.pf-scale { position: relative; display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--mut); }
 .pf-three { display: flex; border-radius: 18px; background: rgba(255,255,255,.5); }
 .pf-three > div { flex: 1; text-align: center; padding: 14px 4px; }
 .pf-fix { margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.55); }
@@ -65,3 +66,4 @@
   .pf-hero { position: sticky; top: 28px; height: 560px; border-radius: 40px; }
   .pf-col { margin-top: 0; padding: 0; }
 }
+.pf-scale span:nth-child(2) { position: absolute; left: 20%; transform: translateX(-50%); }

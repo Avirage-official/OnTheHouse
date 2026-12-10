@@ -153,12 +153,10 @@ export default async function ProfilePage() {
           <section className="pf-glass pf-card" aria-label="Points">
             <div className="pf-card-h"><h2>Your points</h2></div>
             <div className="pf-track" role="img" aria-label={`${points} points. Your account closes at minus 5.`}>
-              {Array.from({ length: 11 }, (_, i) => i - 5).map((v) => {
-                const on = v === 0 ? true : v < 0 ? points <= v : points >= v;
-                return <i key={v} className={`${v < 0 ? "neg" : v === 0 ? "zero" : "pos"} ${on ? "on" : ""}`} />;
-              })}
+              <div className="pf-neg"><i style={{ width: `${Math.min(5, Math.max(0, -points)) * 20}%` }} /></div>
+              <div className="pf-pos"><i style={{ width: `${Math.min(20, Math.max(0, points)) * 5}%` }} /></div>
             </div>
-            <div className="pf-scale"><span>−5 closes</span><span>0</span><span>+5</span></div>
+            <div className="pf-scale"><span>−5 closes</span><span>0</span><span>{points > 20 ? "+20 and climbing" : "+20"}</span></div>
           </section>
 
           <section className="pf-glass pf-card" aria-label="Your videos">
