@@ -11,5 +11,6 @@ npm install
 npm run dev
 ```
 
-Stack: Next.js (App Router), plain CSS, Vercel. Supabase for data and auth comes later.
+Stack: Next.js (App Router), plain CSS, Vercel, Supabase.
+Database setup and rules: [docs/SUPABASE.md](docs/SUPABASE.md). Env var names: `.env.example`.
 Never commit secrets: keys live in Vercel environment variables.
