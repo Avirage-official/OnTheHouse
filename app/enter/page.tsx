@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import House from "./House";
+import Enter from "./Enter";
 
 export const metadata: Metadata = {
-  title: "Which door is yours? · OnTheHouse",
+  title: "Come in · OnTheHouse",
 };
 
-export default function Enter() {
-  return <House />;
+export default function EnterPage() {
+  return <Enter />;
 }
