@@ -10,13 +10,17 @@ const User = (
   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>
 );
 
-// Gigs and My gigs arrive with the gig list; until then they are shown but not tappable.
-export default function TabBar() {
+export default function TabBar({ active = "profile" }: { active?: "gigs" | "my-gigs" | "profile" }) {
+  const item = (key: typeof active, href: string, icon: React.ReactNode, label: string) => (
+    <Link href={href} className={`pf-tab${active === key ? " on" : ""}`} aria-current={active === key ? "page" : undefined}>
+      {icon}<span>{label}</span>
+    </Link>
+  );
   return (
     <nav className="pf-tabs" aria-label="Main">
-      <span className="pf-tab off" aria-disabled="true">{Door}<span>Gigs</span></span>
-      <span className="pf-tab off" aria-disabled="true">{Ticket}<span>My gigs</span></span>
-      <Link href="/profile" className="pf-tab on" aria-current="page">{User}<span>Profile</span></Link>
+      {item("gigs", "/gigs", Door, "Gigs")}
+      {item("my-gigs", "/my-gigs", Ticket, "My gigs")}
+      {item("profile", "/profile", User, "Profile")}
     </nav>
   );
 }
