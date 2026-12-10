@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import NotConfigured from "../NotConfigured";
+import LoginForm from "./LoginForm";
 
 export const metadata: Metadata = {
   title: "Staff · OnTheHouse",
@@ -6,24 +9,12 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLogin() {
+  if (!hasSupabaseEnv) return <NotConfigured />;
   return (
     <main className="enter staff">
       <h1 className="enter-title">Staff entrance</h1>
-      <p className="enter-sub">Sign-in isn&apos;t connected yet.</p>
-      <form className="panel" aria-disabled="true">
-        <label>
-          Email
-          <input type="email" disabled />
-        </label>
-        <label>
-          Password
-          <input type="password" disabled />
-        </label>
-        <p className="notice">
-          This page is a placeholder. Real sign-in with a second step comes
-          with the database.
-        </p>
-      </form>
+      <p className="enter-sub">Sign in, then confirm with your authenticator app.</p>
+      <LoginForm />
     </main>
   );
 }

@@ -913,3 +913,132 @@ footer {
     animation: none;
   }
 }
+
+/* admin */
+.btn.sm {
+  font-size: 15px;
+  padding: 8px 18px;
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+button.btn {
+  appearance: none;
+  font-family: var(--font-display), sans-serif;
+}
+.qr {
+  display: block;
+  width: 190px;
+  height: 190px;
+  margin: 0 auto;
+  background: #fff;
+  border: var(--line);
+  border-radius: 14px;
+  padding: 8px;
+}
+.small {
+  font-size: 15px;
+}
+.small code {
+  word-break: break-all;
+  background: var(--sun);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.adm {
+  min-height: 100vh;
+}
+.adm-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  border-bottom: var(--line);
+  background: var(--paper);
+}
+.adm-brand {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 400;
+  font-size: 22px;
+  margin-right: auto;
+}
+.adm-who {
+  font-size: 15px;
+}
+.adm-main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px 24px 80px;
+}
+.adm-h {
+  font-size: 44px;
+  margin-bottom: 22px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.stat {
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: var(--pop);
+}
+.stat b {
+  display: block;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 400;
+  font-size: 46px;
+  line-height: 1;
+  color: var(--red);
+}
+.stat span {
+  font-size: 15px;
+  font-weight: 500;
+}
+.adm-sec {
+  margin-top: 40px;
+}
+.adm-sec h2 {
+  font-size: 28px;
+  margin-bottom: 14px;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+.rows em {
+  font-style: normal;
+  opacity: 0.7;
+}
+.empty {
+  padding: 14px 16px;
+  border: 3px dashed var(--ink);
+  border-radius: 14px;
+}
+@media (max-width: 700px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-who {
+    display: none;
+  }
+}
