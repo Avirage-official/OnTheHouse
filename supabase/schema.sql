@@ -21,6 +21,8 @@ create table public.profiles (
   full_name     text,
   handle        text,
   points        integer not null default 0,
+  tier          text not null default 'free' check (tier in ('free','paid')),
+  stripe_customer_id text,
   closed_reason text,
   created_at    timestamptz not null default now()
 );
@@ -102,7 +104,10 @@ create table public.venues (
   address          text,
   instagram_handle text,
   status           text not null default 'active'
-                   check (status in ('active','paused','closed')),
+                   check (status in ('pending','active','paused','closed')),
+  plan             text not null default 'pay_per_video'
+                   check (plan in ('pay_per_video','monthly')),
+  stripe_customer_id text,
   created_at       timestamptz not null default now()
 );
 
@@ -128,6 +133,20 @@ as $$
   where vs.user_id = (select auth.uid()) and p.status = 'active'
 $$;
 
+-- Venues the caller manages (owners), as opposed to waiters.
+create function public.my_managed_venue_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select vs.venue_id
+  from public.venue_staff vs
+  join public.profiles p on p.id = vs.user_id
+  where vs.user_id = (select auth.uid()) and vs.staff_role = 'manager' and p.status = 'active'
+$$;
+
 -- ============================================================
 -- 3. GIGS (campaigns)
 -- ============================================================
@@ -147,8 +166,9 @@ create table public.campaigns (
   opens_at             timestamptz,
   closes_at            timestamptz,
   status               text not null default 'draft'
-                       check (status in ('draft','live','paused','closed')),
-  created_by           uuid references public.profiles (id),
+                       check (status in ('draft','pending','live','paused','closed')),
+  approved_at          timestamptz,              -- set when a super admin approves the gig
+  created_by           uuid references public.profiles (id) default auth.uid(),
   created_at           timestamptz not null default now(),
   check (video_max_seconds is null or video_min_seconds is null
          or video_max_seconds >= video_min_seconds)
@@ -170,6 +190,51 @@ $$;
 create trigger campaigns_bump_version
   before update on public.campaigns
   for each row execute function public.bump_expectations_version();
+
+-- Venue owners can write their own gigs, but a gig only goes live once a super
+-- admin approves it. If an owner changes the brief, offer, windows or video
+-- length of an approved gig, it drops back to 'pending' for another look.
+create function public.campaigns_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (select auth.uid()) is null then return new; end if;   -- server code and the SQL editor
+  if public.is_super_admin() then
+    if tg_op = 'INSERT' and new.status = 'live' and new.approved_at is null then
+      new.approved_at := now();
+    end if;
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.approved_at is not null and (
+       new.brief is distinct from old.brief
+    or new.offer is distinct from old.offer
+    or new.visit_window_days is distinct from old.visit_window_days
+    or new.submit_window_days is distinct from old.submit_window_days
+    or new.video_min_seconds is distinct from old.video_min_seconds
+    or new.video_max_seconds is distinct from old.video_max_seconds
+  ) then
+    new.approved_at := null;
+    if new.status = 'live' then new.status := 'pending'; end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger campaigns_guard_trg
+  before insert or update on public.campaigns
+  for each row execute function public.campaigns_guard();
+
+-- Numbers you may want to tune without touching code.
+create table public.app_settings (
+  key       text primary key,
+  int_value integer not null
+);
+insert into public.app_settings (key, int_value) values
+  ('free_gigs_per_month', 2),   -- gigs a free creator may take per calendar month (Singapore time)
+  ('max_open_gigs', 3);         -- gigs any creator may hold at once (accepted, filming or in review)
 
 -- ============================================================
 -- 4. CLAIMS (a creator accepting a gig)
@@ -318,6 +383,7 @@ alter table public.claims        enable row level security;
 alter table public.submissions   enable row level security;
 alter table public.point_events  enable row level security;
 alter table public.audit_log     enable row level security;
+alter table public.app_settings  enable row level security;
 
 -- Table privileges: the logged-out role gets nothing at all.
 revoke all on all tables in schema public from anon;
@@ -325,9 +391,21 @@ alter default privileges in schema public revoke all on tables from anon;
 
 -- Logged-in users: read only, except a few tables admins manage through policies.
 revoke insert, update, delete on all tables in schema public from authenticated;
-grant insert, update, delete on public.venues, public.venue_staff, public.campaigns to authenticated;
--- People can edit only their own name and handle. Never role, status or points.
+-- People can edit only their own name and handle. Never role, status, tier or points.
 grant update (full_name, handle) on public.profiles to authenticated;
+-- Venues: owners edit their details. Status and plan change only through admin functions.
+grant insert, delete on public.venues to authenticated;
+grant update (name, address, instagram_handle) on public.venues to authenticated;
+grant insert, update, delete on public.venue_staff to authenticated;
+-- Gigs: owners and admins write these columns. Approval is set only by admin_approve_campaign.
+grant insert (venue_id, title, offer, brief, video_min_seconds, video_max_seconds, slots_total,
+              visit_window_days, submit_window_days, opens_at, closes_at, status)
+  on public.campaigns to authenticated;
+grant update (title, offer, brief, video_min_seconds, video_max_seconds, slots_total,
+              visit_window_days, submit_window_days, opens_at, closes_at, status)
+  on public.campaigns to authenticated;
+grant delete on public.campaigns to authenticated;
+grant insert, update, delete on public.app_settings to authenticated;
 
 -- profiles
 create policy "see own profile" on public.profiles
@@ -345,6 +423,10 @@ create policy "see active venues and own venue" on public.venues
 create policy "admin manages venues" on public.venues
   for all to authenticated
   using (public.is_super_admin()) with check (public.is_super_admin());
+create policy "owners edit own venue" on public.venues
+  for update to authenticated
+  using (id in (select public.my_managed_venue_ids()))
+  with check (id in (select public.my_managed_venue_ids()));
 
 -- venue_staff
 create policy "see own staff rows" on public.venue_staff
@@ -368,6 +450,20 @@ create policy "see live gigs" on public.campaigns
 create policy "admin manages gigs" on public.campaigns
   for all to authenticated
   using (public.is_super_admin()) with check (public.is_super_admin());
+create policy "owners create gigs" on public.campaigns
+  for insert to authenticated
+  with check (venue_id in (select public.my_managed_venue_ids()) and status in ('draft','pending'));
+create policy "owners edit own gigs" on public.campaigns
+  for update to authenticated
+  using (venue_id in (select public.my_managed_venue_ids()))
+  with check (
+    venue_id in (select public.my_managed_venue_ids())
+    and (status in ('draft','pending','paused','closed')
+         or (status = 'live' and approved_at is not null))
+  );
+create policy "owners delete draft gigs" on public.campaigns
+  for delete to authenticated
+  using (venue_id in (select public.my_managed_venue_ids()) and status = 'draft');
 
 -- claims (read only from the app)
 create policy "creator sees own claims" on public.claims
@@ -404,6 +500,12 @@ create policy "creator sees own points" on public.point_events
   for select to authenticated using (creator_id = (select auth.uid()));
 create policy "reviewers see all points" on public.point_events
   for select to authenticated using (public.is_reviewer());
+create policy "anyone signed in reads settings" on public.app_settings
+  for select to authenticated using (true);
+create policy "admin manages settings" on public.app_settings
+  for all to authenticated
+  using (public.is_super_admin()) with check (public.is_super_admin());
+
 create policy "super admin reads audit log" on public.audit_log
   for select to authenticated using (public.is_super_admin());
 
@@ -427,6 +529,10 @@ declare
   v_taken integer;
   v_code  text;
   v_claim public.claims;
+  v_free_limit integer;
+  v_max_open   integer;
+  v_open       integer;
+  v_used       integer;
 begin
   if v_uid is null then raise exception 'Sign in first'; end if;
 
@@ -436,6 +542,27 @@ begin
   end if;
   if not coalesce(p_rights_accepted, false) then
     raise exception 'Tick the box to agree the venue can repost your video';
+  end if;
+
+  -- Limits: gigs held at once (everyone), and gigs per month (free tier only).
+  select coalesce((select int_value from public.app_settings where key = 'free_gigs_per_month'), 2),
+         coalesce((select int_value from public.app_settings where key = 'max_open_gigs'), 3)
+    into v_free_limit, v_max_open;
+
+  select count(*) into v_open from public.claims
+   where creator_id = v_uid and status in ('accepted','checked_in','submitted','rejected');
+  if v_open >= v_max_open then
+    raise exception 'Finish one of your open gigs before taking another';
+  end if;
+
+  if v_prof.tier = 'free' then
+    select count(*) into v_used from public.claims
+     where creator_id = v_uid
+       and status not in ('expired_unused','cancelled')
+       and accepted_at >= (date_trunc('month', now() at time zone 'Asia/Singapore') at time zone 'Asia/Singapore');
+    if v_used >= v_free_limit then
+      raise exception 'You have used your free gigs this month. Upgrade for unlimited gigs.';
+    end if;
   end if;
 
   -- Lock the gig row so two people cannot grab the last slot together.
@@ -697,6 +824,125 @@ begin
 end;
 $$;
 
+-- What a creator can see about their own limits, for the app to show.
+create function public.my_limits()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_tier text;
+  v_free integer;
+  v_max  integer;
+  v_open integer;
+  v_used integer;
+begin
+  select tier into v_tier from public.profiles where id = v_uid;
+  select coalesce((select int_value from public.app_settings where key = 'free_gigs_per_month'), 2),
+         coalesce((select int_value from public.app_settings where key = 'max_open_gigs'), 3)
+    into v_free, v_max;
+  select count(*) into v_open from public.claims
+   where creator_id = v_uid and status in ('accepted','checked_in','submitted','rejected');
+  select count(*) into v_used from public.claims
+   where creator_id = v_uid and status not in ('expired_unused','cancelled')
+     and accepted_at >= (date_trunc('month', now() at time zone 'Asia/Singapore') at time zone 'Asia/Singapore');
+  return jsonb_build_object(
+    'tier', v_tier,
+    'gigs_this_month', v_used,
+    'free_gigs_per_month', case when v_tier = 'free' then v_free else null end,
+    'open_gigs', v_open,
+    'max_open_gigs', v_max
+  );
+end;
+$$;
+
+-- A venue owner signs up: creates their venue (waiting for approval) and becomes its manager.
+create function public.register_venue(
+  p_name      text,
+  p_slug      text,
+  p_address   text default null,
+  p_instagram text default null
+)
+returns public.venues
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := (select auth.uid());
+  v_prof  public.profiles;
+  v_slug  text := regexp_replace(lower(trim(p_slug)), '[^a-z0-9-]+', '-', 'g');
+  v_venue public.venues;
+begin
+  if v_uid is null then raise exception 'Sign in first'; end if;
+  select * into v_prof from public.profiles where id = v_uid;
+  if v_prof.status <> 'active' or v_prof.role not in ('creator','venue_manager') then
+    raise exception 'This account cannot register a venue';
+  end if;
+  if v_prof.role = 'creator' and exists (select 1 from public.claims where creator_id = v_uid) then
+    raise exception 'Creator accounts with gigs cannot become venue accounts. Use another email.';
+  end if;
+  if coalesce(trim(p_name), '') = '' or length(v_slug) < 3 then
+    raise exception 'Enter a venue name and a short web name';
+  end if;
+  if exists (
+    select 1 from public.venue_staff vs join public.venues v on v.id = vs.venue_id
+    where vs.user_id = v_uid and v.status = 'pending'
+  ) then
+    raise exception 'Your venue is already waiting for approval';
+  end if;
+
+  insert into public.venues (name, slug, address, instagram_handle, status)
+  values (trim(p_name), v_slug, p_address, p_instagram, 'pending')
+  returning * into v_venue;
+
+  update public.profiles set role = 'venue_manager' where id = v_uid and role = 'creator';
+  insert into public.venue_staff (user_id, venue_id, staff_role) values (v_uid, v_venue.id, 'manager');
+
+  perform public.log_event(v_uid, 'venue_registered', 'venue', v_venue.id, null);
+  return v_venue;
+exception
+  when unique_violation then
+    raise exception 'That web name is taken. Try another.';
+end;
+$$;
+
+-- Super admin approves a venue (makes it visible) or pauses/closes it.
+create function public.admin_set_venue_status(p_venue uuid, p_status text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_super_admin() then raise exception 'Not allowed'; end if;
+  if p_status not in ('pending','active','paused','closed') then raise exception 'Unknown status'; end if;
+  update public.venues set status = p_status where id = p_venue;
+  if not found then raise exception 'Venue not found'; end if;
+  perform public.log_event((select auth.uid()), 'venue_' || p_status, 'venue', p_venue, null);
+end;
+$$;
+
+-- Super admin approves a venue's gig and puts it live.
+create function public.admin_approve_campaign(p_campaign uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_super_admin() then raise exception 'Not allowed'; end if;
+  update public.campaigns
+     set approved_at = coalesce(approved_at, now()), status = 'live'
+   where id = p_campaign;
+  if not found then raise exception 'Gig not found'; end if;
+  perform public.log_event((select auth.uid()), 'gig_approved', 'campaign', p_campaign, null);
+end;
+$$;
+
 -- Runs every 15 minutes (section 10):
 --  * codes not used in time expire and the slot reopens (no penalty)
 --  * checked-in creators who missed the deadline have their account closed
@@ -738,6 +984,11 @@ grant execute on function
   public.submit_video(uuid, text),
   public.review_submission(uuid, boolean, text, text, boolean),
   public.admin_set_account_status(uuid, text, text, boolean),
+  public.admin_set_venue_status(uuid, text),
+  public.admin_approve_campaign(uuid),
+  public.register_venue(text, text, text, text),
+  public.my_limits(),
+  public.my_managed_venue_ids(),
   public.current_app_role(),
   public.has_mfa(),
   public.is_super_admin(),

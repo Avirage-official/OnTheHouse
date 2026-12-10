@@ -1,15 +1,15 @@
 # Supabase setup
 
-Everything the database needs for OnTheHouse: tables, security rules, the game rules as functions, and the video bucket.
+Everything the database needs for OnTheHouse: tables, security rules, the game rules as functions, free and paid creator tiers, venue self-sign-up, and the video bucket.
 The runnable files are `supabase/schema.sql` and `supabase/cron.sql`. The same SQL is printed at the bottom of this page.
 
 ## Set up, in order
 
-1. **Create the project** at supabase.com. Pick the Singapore region, since your creators and venues are there.
+1. **Create the project** at supabase.com. Pick the Singapore region.
 2. **Run the schema.** SQL Editor, New query, paste `supabase/schema.sql`, Run. It should finish with no errors.
 3. **Run the cleanup job.** New query, paste `supabase/cron.sql`, Run. If it errors, turn on pg_cron under Database, Extensions, then run it again.
 4. **Auth settings** (Authentication in the dashboard):
-   - Email sign-in on. Decide whether new creators must confirm their email (recommended).
+   - Email sign-in on. Decide whether new users must confirm their email (recommended).
    - Set Site URL to your Vercel address, and add it under Redirect URLs.
    - Turn on authenticator-app (TOTP) multi-factor sign-in. Admin and reviewer powers need it (see below).
 5. **Add the keys to Vercel** (Project, Settings, Environment Variables). Never put them in the repo:
@@ -32,16 +32,29 @@ The runnable files are `supabase/schema.sql` and `supabase/cron.sql`. The same S
    Nobody can make themselves an admin by signing up. Every sign-up is a creator, and this is the only way to get the role.
 7. **Admin and 2FA.** Super admin and reviewer actions only work after signing in with the second step (authenticator app). That is enforced inside the database by the `has_mfa()` function, not just in the screens. The 2FA enrolment screen is part of the admin build. To test earlier, temporarily change `'aal2'` to `'aal1'` in `has_mfa()`, then change it back.
 
-## Staff accounts (waiters and venue managers)
+## Who can do what
 
-For now, create them by hand: add the user in Authentication, then:
+| Role | How they get it | Can do |
+| --- | --- | --- |
+| Creator | Signs up | Browse live gigs, take gigs within their limits, submit videos, see own points |
+| Venue owner (`venue_manager`) | Signs up, then calls `register_venue` | Edit their venue, write their own gigs, see claims and approved videos for their venue. Venue and gigs go live only after super admin approval |
+| Waiter | Created by hand for now (below) | Look up a code and tap start, at their own venue only |
+| Reviewer | Set by hand | Review videos |
+| Super admin | Set by hand | Everything, with 2FA |
+
+Waiters, reviewers: create the user in Authentication, then:
 
 ```sql
 update public.profiles set role = 'waiter' where id = '<user id>';
 insert into public.venue_staff (user_id, venue_id, staff_role) values ('<user id>', '<venue id>', 'waiter');
 ```
 
-Use `'venue_manager'` and `'manager'` for owners who should see and download approved videos. A screen for this comes later.
+## Tiers and limits
+
+- **Free creators:** 2 gigs per calendar month (Singapore time). **Paid creators:** unlimited per month.
+- **Everyone:** at most 3 gigs open at once (accepted, filming, or waiting for review), so nobody can hoard slots.
+- Both numbers live in the `app_settings` table (`free_gigs_per_month`, `max_open_gigs`). Super admin can change them with no code change.
+- A user can never change their own tier. After Stripe is added, a server route using the service role key sets `profiles.tier` when a payment succeeds. The `stripe_customer_id` columns are ready.
 
 ## How the rules are enforced
 
@@ -49,29 +62,38 @@ The app calls these with `supabase.rpc('name', {...})`. The checks live in the d
 
 | Function | Who | What it does |
 | --- | --- | --- |
-| `claim_gig(campaign, rights_accepted)` | creator | Accepts a gig. Needs the usage-rights tick. Issues a 6-character code valid for the gig's visit window (7 days). Locks the gig so the last slot cannot be double-booked. |
+| `claim_gig(campaign, rights_accepted)` | creator | Accepts a gig. Needs the usage-rights tick and room under the monthly and open-gig limits. Issues a 6-character code valid for the visit window (7 days). Locks the gig so the last slot cannot be double-booked. |
+| `my_limits()` | creator | Shows tier, gigs used this month, and open gigs, for the app to display. |
 | `lookup_code(code)` | waiter | Shows who the code belongs to and whether it is valid. Changes nothing. |
 | `check_in(code)` | waiter | Starts the shoot and the clock (14 days). Works once, only at the right venue. |
 | `submit_video(claim, path)` | creator | Hands in a video after it is uploaded to storage. Only before the deadline. Counts the attempt. |
 | `review_submission(...)` | reviewer, admin | Approve (+1) or reject (-1, or 0 when "not their fault"). A rejection needs a note. |
+| `register_venue(name, slug, ...)` | new venue owner | Creates the venue as `pending` and makes the caller its manager. Creators who already hold gigs cannot do this. |
+| `admin_set_venue_status(venue, status)` | super admin | Approve (active), pause or close a venue. |
+| `admin_approve_campaign(gig)` | super admin | Approves a venue's gig and puts it live. |
 | `admin_set_account_status(...)` | super admin | Reinstate, suspend or close an account. Can reset the score to 0. |
 | `expire_overdue()` | scheduled, every 15 min | Expires unused codes (no penalty, slot reopens). Closes accounts that checked in but missed the deadline. |
 
 Points: approved +1, rejected -1, rejected then approved on resubmit nets 0. At -5 the account is **suspended** until you confirm closing it. Every change is recorded in `point_events` and `audit_log`.
 
+## Venue owners and gig approval
+
+A venue owner can write drafts and submit them for review, but cannot put a gig live. A super admin approves it once. After that the owner can pause and resume freely. If the owner changes the brief, offer, time windows or video length of an approved gig, it drops back to `pending` and is hidden until approved again. Changing only the number of slots keeps the approval.
+
 ## Decisions I made that you can change
 
-- **Missed deadline closes the account automatically** (as you said). It is not deleted, and a super admin can reinstate it from the audit trail.
-- **Slow review never costs the creator.** After a rejection they always get at least 3 days to resubmit, even if the original deadline is nearly up. Change `interval '3 days'` in `review_submission`.
+- **Missed deadline closes the account automatically.** It is not deleted, and a super admin can reinstate it.
+- **Slow review never costs the creator.** After a rejection they always get at least 3 days to resubmit. Change `interval '3 days'` in `review_submission`.
 - **Unlimited resubmits** inside the deadline. Add a cap if you want one.
-- **No limit on gigs a creator can hold at once.** Ghosting costs an account, but a limit of 2 or 3 would stop someone hoarding slots.
 - **Videos are capped at 50 MB** so the bucket works on any plan. Raise `file_size_limit` if your plan allows more.
 - **Codes are 6 characters.** The app should rate-limit `lookup_code` and `check_in` attempts per waiter.
 - **Venue managers get approved videos through a server route** that creates a short-lived download link, so there is no storage policy for them.
+- **You approve every venue and every gig for now.** That is safe while you are small. At scale you may want to approve venues once and let their gigs go live on their own.
+- **Billing is not built yet.** Venues have a `plan` (`pay_per_video` or `monthly`). Counting approved videos per venue per month will be a view or query once you set prices.
 
 ## Tested
 
-I ran this schema against a real Postgres 16 with a stand-in for Supabase's auth and storage, and checked: signup cannot grant a role, creators cannot edit their own score or role, the last slot cannot be double-booked, the wrong venue's waiter is refused, a code works once, reject-then-approve nets 0, -5 suspends, a zero-point rejection does not re-suspend, 2FA is required for review, unused codes expire without penalty, missed deadlines close the account, and logged-out visitors can read and call nothing. It has not yet run on a real Supabase project, so the first run there is the final check.
+I ran this schema against a real Postgres 16 with a stand-in for Supabase's auth and storage. Checked: sign-up cannot grant a role, creators cannot edit their own score, role or tier, the last slot cannot be double-booked, the wrong venue's waiter is refused, a code works once, reject-then-approve nets 0, -5 suspends, 2FA is required for admin actions, unused codes expire without penalty, missed deadlines close the account, free creators stop at 2 gigs a month, nobody can hold more than 3 open gigs, an owner cannot approve their own venue or gig or touch another venue, editing an approved brief sends it back for review, and logged-out visitors can read and call nothing. It has not yet run on a real Supabase project, so the first run there is the final check.
 
 ## The SQL
 
@@ -101,6 +123,8 @@ create table public.profiles (
   full_name     text,
   handle        text,
   points        integer not null default 0,
+  tier          text not null default 'free' check (tier in ('free','paid')),
+  stripe_customer_id text,
   closed_reason text,
   created_at    timestamptz not null default now()
 );
@@ -182,7 +206,10 @@ create table public.venues (
   address          text,
   instagram_handle text,
   status           text not null default 'active'
-                   check (status in ('active','paused','closed')),
+                   check (status in ('pending','active','paused','closed')),
+  plan             text not null default 'pay_per_video'
+                   check (plan in ('pay_per_video','monthly')),
+  stripe_customer_id text,
   created_at       timestamptz not null default now()
 );
 
@@ -208,6 +235,20 @@ as $$
   where vs.user_id = (select auth.uid()) and p.status = 'active'
 $$;
 
+-- Venues the caller manages (owners), as opposed to waiters.
+create function public.my_managed_venue_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select vs.venue_id
+  from public.venue_staff vs
+  join public.profiles p on p.id = vs.user_id
+  where vs.user_id = (select auth.uid()) and vs.staff_role = 'manager' and p.status = 'active'
+$$;
+
 -- ============================================================
 -- 3. GIGS (campaigns)
 -- ============================================================
@@ -227,8 +268,9 @@ create table public.campaigns (
   opens_at             timestamptz,
   closes_at            timestamptz,
   status               text not null default 'draft'
-                       check (status in ('draft','live','paused','closed')),
-  created_by           uuid references public.profiles (id),
+                       check (status in ('draft','pending','live','paused','closed')),
+  approved_at          timestamptz,              -- set when a super admin approves the gig
+  created_by           uuid references public.profiles (id) default auth.uid(),
   created_at           timestamptz not null default now(),
   check (video_max_seconds is null or video_min_seconds is null
          or video_max_seconds >= video_min_seconds)
@@ -250,6 +292,51 @@ $$;
 create trigger campaigns_bump_version
   before update on public.campaigns
   for each row execute function public.bump_expectations_version();
+
+-- Venue owners can write their own gigs, but a gig only goes live once a super
+-- admin approves it. If an owner changes the brief, offer, windows or video
+-- length of an approved gig, it drops back to 'pending' for another look.
+create function public.campaigns_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (select auth.uid()) is null then return new; end if;   -- server code and the SQL editor
+  if public.is_super_admin() then
+    if tg_op = 'INSERT' and new.status = 'live' and new.approved_at is null then
+      new.approved_at := now();
+    end if;
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.approved_at is not null and (
+       new.brief is distinct from old.brief
+    or new.offer is distinct from old.offer
+    or new.visit_window_days is distinct from old.visit_window_days
+    or new.submit_window_days is distinct from old.submit_window_days
+    or new.video_min_seconds is distinct from old.video_min_seconds
+    or new.video_max_seconds is distinct from old.video_max_seconds
+  ) then
+    new.approved_at := null;
+    if new.status = 'live' then new.status := 'pending'; end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger campaigns_guard_trg
+  before insert or update on public.campaigns
+  for each row execute function public.campaigns_guard();
+
+-- Numbers you may want to tune without touching code.
+create table public.app_settings (
+  key       text primary key,
+  int_value integer not null
+);
+insert into public.app_settings (key, int_value) values
+  ('free_gigs_per_month', 2),   -- gigs a free creator may take per calendar month (Singapore time)
+  ('max_open_gigs', 3);         -- gigs any creator may hold at once (accepted, filming or in review)
 
 -- ============================================================
 -- 4. CLAIMS (a creator accepting a gig)
@@ -398,6 +485,7 @@ alter table public.claims        enable row level security;
 alter table public.submissions   enable row level security;
 alter table public.point_events  enable row level security;
 alter table public.audit_log     enable row level security;
+alter table public.app_settings  enable row level security;
 
 -- Table privileges: the logged-out role gets nothing at all.
 revoke all on all tables in schema public from anon;
@@ -405,9 +493,21 @@ alter default privileges in schema public revoke all on tables from anon;
 
 -- Logged-in users: read only, except a few tables admins manage through policies.
 revoke insert, update, delete on all tables in schema public from authenticated;
-grant insert, update, delete on public.venues, public.venue_staff, public.campaigns to authenticated;
--- People can edit only their own name and handle. Never role, status or points.
+-- People can edit only their own name and handle. Never role, status, tier or points.
 grant update (full_name, handle) on public.profiles to authenticated;
+-- Venues: owners edit their details. Status and plan change only through admin functions.
+grant insert, delete on public.venues to authenticated;
+grant update (name, address, instagram_handle) on public.venues to authenticated;
+grant insert, update, delete on public.venue_staff to authenticated;
+-- Gigs: owners and admins write these columns. Approval is set only by admin_approve_campaign.
+grant insert (venue_id, title, offer, brief, video_min_seconds, video_max_seconds, slots_total,
+              visit_window_days, submit_window_days, opens_at, closes_at, status)
+  on public.campaigns to authenticated;
+grant update (title, offer, brief, video_min_seconds, video_max_seconds, slots_total,
+              visit_window_days, submit_window_days, opens_at, closes_at, status)
+  on public.campaigns to authenticated;
+grant delete on public.campaigns to authenticated;
+grant insert, update, delete on public.app_settings to authenticated;
 
 -- profiles
 create policy "see own profile" on public.profiles
@@ -425,6 +525,10 @@ create policy "see active venues and own venue" on public.venues
 create policy "admin manages venues" on public.venues
   for all to authenticated
   using (public.is_super_admin()) with check (public.is_super_admin());
+create policy "owners edit own venue" on public.venues
+  for update to authenticated
+  using (id in (select public.my_managed_venue_ids()))
+  with check (id in (select public.my_managed_venue_ids()));
 
 -- venue_staff
 create policy "see own staff rows" on public.venue_staff
@@ -448,6 +552,20 @@ create policy "see live gigs" on public.campaigns
 create policy "admin manages gigs" on public.campaigns
   for all to authenticated
   using (public.is_super_admin()) with check (public.is_super_admin());
+create policy "owners create gigs" on public.campaigns
+  for insert to authenticated
+  with check (venue_id in (select public.my_managed_venue_ids()) and status in ('draft','pending'));
+create policy "owners edit own gigs" on public.campaigns
+  for update to authenticated
+  using (venue_id in (select public.my_managed_venue_ids()))
+  with check (
+    venue_id in (select public.my_managed_venue_ids())
+    and (status in ('draft','pending','paused','closed')
+         or (status = 'live' and approved_at is not null))
+  );
+create policy "owners delete draft gigs" on public.campaigns
+  for delete to authenticated
+  using (venue_id in (select public.my_managed_venue_ids()) and status = 'draft');
 
 -- claims (read only from the app)
 create policy "creator sees own claims" on public.claims
@@ -484,6 +602,12 @@ create policy "creator sees own points" on public.point_events
   for select to authenticated using (creator_id = (select auth.uid()));
 create policy "reviewers see all points" on public.point_events
   for select to authenticated using (public.is_reviewer());
+create policy "anyone signed in reads settings" on public.app_settings
+  for select to authenticated using (true);
+create policy "admin manages settings" on public.app_settings
+  for all to authenticated
+  using (public.is_super_admin()) with check (public.is_super_admin());
+
 create policy "super admin reads audit log" on public.audit_log
   for select to authenticated using (public.is_super_admin());
 
@@ -507,6 +631,10 @@ declare
   v_taken integer;
   v_code  text;
   v_claim public.claims;
+  v_free_limit integer;
+  v_max_open   integer;
+  v_open       integer;
+  v_used       integer;
 begin
   if v_uid is null then raise exception 'Sign in first'; end if;
 
@@ -516,6 +644,27 @@ begin
   end if;
   if not coalesce(p_rights_accepted, false) then
     raise exception 'Tick the box to agree the venue can repost your video';
+  end if;
+
+  -- Limits: gigs held at once (everyone), and gigs per month (free tier only).
+  select coalesce((select int_value from public.app_settings where key = 'free_gigs_per_month'), 2),
+         coalesce((select int_value from public.app_settings where key = 'max_open_gigs'), 3)
+    into v_free_limit, v_max_open;
+
+  select count(*) into v_open from public.claims
+   where creator_id = v_uid and status in ('accepted','checked_in','submitted','rejected');
+  if v_open >= v_max_open then
+    raise exception 'Finish one of your open gigs before taking another';
+  end if;
+
+  if v_prof.tier = 'free' then
+    select count(*) into v_used from public.claims
+     where creator_id = v_uid
+       and status not in ('expired_unused','cancelled')
+       and accepted_at >= (date_trunc('month', now() at time zone 'Asia/Singapore') at time zone 'Asia/Singapore');
+    if v_used >= v_free_limit then
+      raise exception 'You have used your free gigs this month. Upgrade for unlimited gigs.';
+    end if;
   end if;
 
   -- Lock the gig row so two people cannot grab the last slot together.
@@ -777,6 +926,125 @@ begin
 end;
 $$;
 
+-- What a creator can see about their own limits, for the app to show.
+create function public.my_limits()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_tier text;
+  v_free integer;
+  v_max  integer;
+  v_open integer;
+  v_used integer;
+begin
+  select tier into v_tier from public.profiles where id = v_uid;
+  select coalesce((select int_value from public.app_settings where key = 'free_gigs_per_month'), 2),
+         coalesce((select int_value from public.app_settings where key = 'max_open_gigs'), 3)
+    into v_free, v_max;
+  select count(*) into v_open from public.claims
+   where creator_id = v_uid and status in ('accepted','checked_in','submitted','rejected');
+  select count(*) into v_used from public.claims
+   where creator_id = v_uid and status not in ('expired_unused','cancelled')
+     and accepted_at >= (date_trunc('month', now() at time zone 'Asia/Singapore') at time zone 'Asia/Singapore');
+  return jsonb_build_object(
+    'tier', v_tier,
+    'gigs_this_month', v_used,
+    'free_gigs_per_month', case when v_tier = 'free' then v_free else null end,
+    'open_gigs', v_open,
+    'max_open_gigs', v_max
+  );
+end;
+$$;
+
+-- A venue owner signs up: creates their venue (waiting for approval) and becomes its manager.
+create function public.register_venue(
+  p_name      text,
+  p_slug      text,
+  p_address   text default null,
+  p_instagram text default null
+)
+returns public.venues
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := (select auth.uid());
+  v_prof  public.profiles;
+  v_slug  text := regexp_replace(lower(trim(p_slug)), '[^a-z0-9-]+', '-', 'g');
+  v_venue public.venues;
+begin
+  if v_uid is null then raise exception 'Sign in first'; end if;
+  select * into v_prof from public.profiles where id = v_uid;
+  if v_prof.status <> 'active' or v_prof.role not in ('creator','venue_manager') then
+    raise exception 'This account cannot register a venue';
+  end if;
+  if v_prof.role = 'creator' and exists (select 1 from public.claims where creator_id = v_uid) then
+    raise exception 'Creator accounts with gigs cannot become venue accounts. Use another email.';
+  end if;
+  if coalesce(trim(p_name), '') = '' or length(v_slug) < 3 then
+    raise exception 'Enter a venue name and a short web name';
+  end if;
+  if exists (
+    select 1 from public.venue_staff vs join public.venues v on v.id = vs.venue_id
+    where vs.user_id = v_uid and v.status = 'pending'
+  ) then
+    raise exception 'Your venue is already waiting for approval';
+  end if;
+
+  insert into public.venues (name, slug, address, instagram_handle, status)
+  values (trim(p_name), v_slug, p_address, p_instagram, 'pending')
+  returning * into v_venue;
+
+  update public.profiles set role = 'venue_manager' where id = v_uid and role = 'creator';
+  insert into public.venue_staff (user_id, venue_id, staff_role) values (v_uid, v_venue.id, 'manager');
+
+  perform public.log_event(v_uid, 'venue_registered', 'venue', v_venue.id, null);
+  return v_venue;
+exception
+  when unique_violation then
+    raise exception 'That web name is taken. Try another.';
+end;
+$$;
+
+-- Super admin approves a venue (makes it visible) or pauses/closes it.
+create function public.admin_set_venue_status(p_venue uuid, p_status text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_super_admin() then raise exception 'Not allowed'; end if;
+  if p_status not in ('pending','active','paused','closed') then raise exception 'Unknown status'; end if;
+  update public.venues set status = p_status where id = p_venue;
+  if not found then raise exception 'Venue not found'; end if;
+  perform public.log_event((select auth.uid()), 'venue_' || p_status, 'venue', p_venue, null);
+end;
+$$;
+
+-- Super admin approves a venue's gig and puts it live.
+create function public.admin_approve_campaign(p_campaign uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_super_admin() then raise exception 'Not allowed'; end if;
+  update public.campaigns
+     set approved_at = coalesce(approved_at, now()), status = 'live'
+   where id = p_campaign;
+  if not found then raise exception 'Gig not found'; end if;
+  perform public.log_event((select auth.uid()), 'gig_approved', 'campaign', p_campaign, null);
+end;
+$$;
+
 -- Runs every 15 minutes (section 10):
 --  * codes not used in time expire and the slot reopens (no penalty)
 --  * checked-in creators who missed the deadline have their account closed
@@ -818,6 +1086,11 @@ grant execute on function
   public.submit_video(uuid, text),
   public.review_submission(uuid, boolean, text, text, boolean),
   public.admin_set_account_status(uuid, text, text, boolean),
+  public.admin_set_venue_status(uuid, text),
+  public.admin_approve_campaign(uuid),
+  public.register_venue(text, text, text, text),
+  public.my_limits(),
+  public.my_managed_venue_ids(),
   public.current_app_role(),
   public.has_mfa(),
   public.is_super_admin(),
