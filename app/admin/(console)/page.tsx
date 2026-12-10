@@ -1,10 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { approveGig, approveVenue } from "./actions";
+import Link from "next/link";
 
 type Counted = PromiseLike<{ count: number | null }>;
 const n = async (q: Counted) => (await q).count ?? 0;
-
-type PendingGig = { id: string; title: string; venues: { name: string } | { name: string }[] | null };
 
 export default async function AdminHome() {
   const supabase = await createClient();
@@ -19,23 +17,6 @@ export default async function AdminHome() {
       n(supabase.from("campaigns").select("*", head).eq("status", "pending")),
       n(supabase.from("submissions").select("*", head).eq("status", "pending")),
     ]);
-
-  const { data: pendingVenues } = await supabase
-    .from("venues")
-    .select("id,name,slug,created_at")
-    .eq("status", "pending")
-    .order("created_at")
-    .limit(20);
-
-  const { data: gigRows } = await supabase
-    .from("campaigns")
-    .select("id,title,venues(name)")
-    .eq("status", "pending")
-    .order("created_at")
-    .limit(20);
-  const pendingGigs = (gigRows ?? []) as unknown as PendingGig[];
-  const venueName = (g: PendingGig) =>
-    (Array.isArray(g.venues) ? g.venues[0]?.name : g.venues?.name) ?? "Unknown venue";
 
   const stats: [string, number][] = [
     ["Creators", creators],
@@ -57,49 +38,17 @@ export default async function AdminHome() {
       </div>
 
       <section className="adm-sec">
-        <h2>Venues waiting for approval ({venuesPending})</h2>
-        {(pendingVenues ?? []).length === 0 ? (
-          <p className="empty">Nothing waiting. Nice.</p>
-        ) : (
-          <ul className="rows">
-            {(pendingVenues ?? []).map((v) => (
-              <li key={v.id}>
-                <span>
-                  <strong>{v.name}</strong> <em>/{v.slug}</em>
-                </span>
-                <form action={approveVenue}>
-                  <input type="hidden" name="id" value={v.id} />
-                  <button className="btn sm" type="submit">Approve</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="adm-sec">
-        <h2>Gigs waiting for approval ({gigsPending})</h2>
-        {pendingGigs.length === 0 ? (
-          <p className="empty">Nothing waiting. Nice.</p>
-        ) : (
-          <ul className="rows">
-            {pendingGigs.map((g) => (
-              <li key={g.id}>
-                <span>
-                  <strong>{g.title}</strong> <em>at {venueName(g)}</em>
-                </span>
-                <form action={approveGig}>
-                  <input type="hidden" name="id" value={g.id} />
-                  <button className="btn sm" type="submit">Approve</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        )}
+        <h2>Waiting for you</h2>
+        <Link className="wait" href="/admin/approvals">
+          <b>{venuesPending + gigsPending}</b> to approve
+          <span>
+            {venuesPending} venues · {gigsPending} gigs
+          </span>
+        </Link>
       </section>
 
       <p className="small">
-        Next up: add venues and gigs yourself, and review videos here.
+        Venue sign-ups and gigs need your approval before creators can see them.
       </p>
     </main>
   );

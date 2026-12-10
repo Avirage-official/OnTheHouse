@@ -4,6 +4,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getStaffState } from "@/lib/supabase/staff";
 import NotConfigured from "../NotConfigured";
 import SignOutButton from "../SignOutButton";
+import AdminNav from "../AdminNav";
 
 export const metadata: Metadata = {
   title: "Admin · OnTheHouse",
@@ -27,7 +28,10 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
         </span>
         <SignOutButton />
       </header>
-      {children}
+      <div className="adm-shell">
+        <AdminNav />
+        <div className="adm-content">{children}</div>
+      </div>
     </div>
   );
 }
