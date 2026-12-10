@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { first, when } from "@/lib/format";
 import Flash from "../../../Flash";
-import { eraseAccount, setAccountStatus } from "../../actions";
+import { adjustPoints, eraseAccount, extendDeadline, resetCode, sendResetEmail, setAccountStatus } from "../../actions";
 
 type Claim = {
-  id: string; status: string; accepted_at: string; submit_deadline: string | null;
+  id: string; code: string; status: string; accepted_at: string; submit_deadline: string | null;
   campaigns: { title: string } | { title: string }[] | null;
 };
 
@@ -34,7 +34,7 @@ export default async function AccountDetail({
 
   const { data: claimRows } = await supabase
     .from("claims")
-    .select("id,status,accepted_at,submit_deadline,campaigns(title)")
+    .select("id,code,status,accepted_at,submit_deadline,campaigns(title)")
     .eq("creator_id", id)
     .order("accepted_at", { ascending: false })
     .limit(25);
@@ -86,6 +86,13 @@ export default async function AccountDetail({
         <section className="adm-sec">
           <h2>Account actions</h2>
           <div className="panel wide actions">
+            {p.email && (
+              <form action={sendResetEmail}>
+                <input type="hidden" name="id" value={p.id} />
+                <button className="btn alt sm" type="submit">Send password reset email</button>
+                <span className="small">They get a link and choose their own password.</span>
+              </form>
+            )}
             {p.status === "active" && (
               <form action={setAccountStatus}>
                 <input type="hidden" name="id" value={p.id} />
@@ -139,20 +146,64 @@ export default async function AccountDetail({
               <p className="empty">None yet.</p>
             ) : (
               <ul className="rows">
-                {claims.map((c) => (
-                  <li key={c.id}>
-                    <span>
-                      <strong>{first(c.campaigns)?.title ?? "Gig"}</strong>{" "}
-                      <em>accepted {when(c.accepted_at)}{c.submit_deadline ? ` · due ${when(c.submit_deadline)}` : ""}</em>
-                    </span>
-                    <span className="pill">{c.status.replace("_", " ")}</span>
-                  </li>
-                ))}
+                {claims.map((c) => {
+                  const here = `/admin/accounts/${p.id}`;
+                  const canExtend = ["checked_in", "rejected", "expired_missed"].includes(c.status);
+                  const canReset = c.status === "accepted";
+                  return (
+                    <li key={c.id} className="stack">
+                      <div className="line">
+                        <span>
+                          <strong>{first(c.campaigns)?.title ?? "Gig"}</strong>{" "}
+                          <em>accepted {when(c.accepted_at)}{c.submit_deadline ? ` · due ${when(c.submit_deadline)}` : ""}</em>
+                        </span>
+                        <span className="pill">{c.status.replaceAll("_", " ")}</span>
+                      </div>
+                      {(canExtend || canReset) && !erased && (
+                        <details className="fix">
+                          <summary>Fix this gig</summary>
+                          {canExtend && (
+                            <form action={extendDeadline}>
+                              <input type="hidden" name="claim" value={c.id} />
+                              <input type="hidden" name="back" value={here} />
+                              <select name="days" defaultValue="3" aria-label="Days to add">
+                                {[1, 2, 3, 5, 7, 14].map((d) => (<option key={d} value={d}>+{d} day{d > 1 ? "s" : ""}</option>))}
+                              </select>
+                              <input name="reason" placeholder="Reason" />
+                              <button className="btn sm" type="submit">Extend deadline</button>
+                              {c.status === "expired_missed" && <span className="small">Also reopens the account if the missed deadline closed it.</span>}
+                            </form>
+                          )}
+                          {canReset && (
+                            <form action={resetCode}>
+                              <input type="hidden" name="claim" value={c.id} />
+                              <input type="hidden" name="back" value={here} />
+                              <span className="small">Code <code>{c.code}</code></span>
+                              <input name="reason" placeholder="Reason, e.g. lost the ticket" />
+                              <button className="btn alt sm" type="submit">Issue a new code</button>
+                            </form>
+                          )}
+                        </details>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
           <section className="adm-sec">
             <h2>Points history</h2>
+            {!erased && p.status !== "closed" && (
+              <form action={adjustPoints} className="panel wide inline">
+                <input type="hidden" name="creator" value={p.id} />
+                <input type="hidden" name="back" value={`/admin/accounts/${p.id}`} />
+                <select name="delta" defaultValue="1" aria-label="Change">
+                  {[-2, -1, 1, 2].map((d) => (<option key={d} value={d}>{d > 0 ? `+${d}` : d} point{Math.abs(d) > 1 ? "s" : ""}</option>))}
+                </select>
+                <input name="reason" placeholder="Reason (required)" required />
+                <button className="btn sm" type="submit">Adjust points</button>
+              </form>
+            )}
             {(points ?? []).length === 0 ? (
               <p className="empty">No points yet.</p>
             ) : (

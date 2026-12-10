@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/admin";
+import { getStaffState } from "@/lib/supabase/staff";
+import { siteOrigin } from "@/lib/site";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -107,5 +109,78 @@ export async function saveSettings(formData: FormData) {
       { key: "max_open_gigs", int_value: open },
     ]);
     if (error) throw new Error(error.message);
+  });
+}
+
+// ---- Support fixes ----
+
+const back = (f: FormData, fallback: string) => {
+  const b = s(f, "back");
+  return b.startsWith("/admin/") ? b : fallback;
+};
+
+export async function extendDeadline(formData: FormData) {
+  await run(back(formData, "/admin/creators"), "Deadline extended", async () => {
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("admin_extend_deadline", {
+      p_claim: s(formData, "claim"),
+      p_days: Number(s(formData, "days")),
+      p_reason: s(formData, "reason") || null,
+    });
+    if (error) throw new Error(error.message);
+  });
+}
+
+export async function resetCode(formData: FormData) {
+  await run(back(formData, "/admin/creators"), "Code reset. The creator sees the new code.", async () => {
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("admin_reset_code", {
+      p_claim: s(formData, "claim"),
+      p_reason: s(formData, "reason") || null,
+    });
+    if (error) throw new Error(error.message);
+  });
+}
+
+export async function adjustPoints(formData: FormData) {
+  await run(back(formData, "/admin/creators"), "Points adjusted", async () => {
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("admin_adjust_points", {
+      p_creator: s(formData, "creator"),
+      p_delta: Number(s(formData, "delta")),
+      p_reason: s(formData, "reason"),
+    });
+    if (error) throw new Error(error.message);
+  });
+}
+
+export async function setGigStatus(formData: FormData) {
+  const status = s(formData, "status");
+  await run(back(formData, "/admin/venues"), `Gig ${status === "live" ? "resumed" : status}`, async () => {
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("admin_set_campaign_status", {
+      p_campaign: s(formData, "id"),
+      p_status: status,
+    });
+    if (error) throw new Error(error.message);
+  });
+}
+
+// Emails the person a reset link. You never see or set their password.
+export async function sendResetEmail(formData: FormData) {
+  const id = s(formData, "id");
+  await run(`/admin/accounts/${id}`, "Reset email sent", async () => {
+    const st = await getStaffState();
+    if (st.state !== "ok" || st.role !== "super_admin") throw new Error("Not allowed");
+    const supabase = await createClient();
+    const { data: p } = await supabase.from("profiles").select("email,role").eq("id", id).maybeSingle();
+    if (!p?.email) throw new Error("This account has no email on file.");
+    if (p.role === "super_admin" || p.role === "reviewer") throw new Error("Staff reset their own passwords.");
+    const svc = createServiceClient();
+    const { error } = await svc.auth.resetPasswordForEmail(p.email, {
+      redirectTo: `${await siteOrigin()}/auth/reset`,
+    });
+    if (error) throw new Error(error.message);
+    await svc.from("audit_log").insert({ action: "reset_email_sent", entity: "profile", entity_id: id });
   });
 }

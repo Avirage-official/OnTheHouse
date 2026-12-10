@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { first, when } from "@/lib/format";
 import Flash from "../../../Flash";
-import { setVenueStatus } from "../../actions";
+import { setGigStatus, setVenueStatus } from "../../actions";
 
 type Staff = { staff_role: string; profiles: { id: string; email: string | null; full_name: string | null; status: string } | { id: string; email: string | null; full_name: string | null; status: string }[] | null };
 
@@ -100,7 +100,17 @@ export default async function VenueDetail({
             {gigs!.map((g) => (
               <li key={g.id}>
                 <span><strong>{g.title}</strong> <em>{g.slots_total} slots · {when(g.created_at)}</em></span>
-                <span className={`pill ${g.status}`}>{g.status}</span>
+                <span className="btnrow tight">
+                  <span className={`pill ${g.status}`}>{g.status}</span>
+                  {(g.status === "live" ? [["paused", "Pause"], ["closed", "Close"]] : g.status === "paused" ? [["live", "Resume"], ["closed", "Close"]] : []).map(([st, label]) => (
+                    <form action={setGigStatus} key={st}>
+                      <input type="hidden" name="id" value={g.id} />
+                      <input type="hidden" name="status" value={st} />
+                      <input type="hidden" name="back" value={`/admin/venues/${venue.id}`} />
+                      <button className={st === "closed" ? "btn alt sm" : "btn sm"} type="submit">{label}</button>
+                    </form>
+                  ))}
+                </span>
               </li>
             ))}
           </ul>

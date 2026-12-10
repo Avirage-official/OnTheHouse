@@ -1144,3 +1144,12 @@ create policy "reviewers read all videos" on storage.objects
 create extension if not exists pg_cron;
 select cron.schedule('onthehouse-expire-overdue', '*/15 * * * *', $$select public.expire_overdue()$$);
 ```
+
+## Password reset and recovery
+
+- **Allowed redirect URLs:** in Supabase, Authentication, URL Configuration, make sure your site address is allowed with `/**` on the end (for example `https://your-site.vercel.app/**`). Reset and sign-up emails send people to `/auth/reset` and `/auth/callback`.
+- **Email sending:** Supabase's built-in sender is limited to a few emails an hour. Before launch, add your own sender (Authentication, SMTP settings) with your domain.
+- **Forgot password (everyone):** the "Forgot password?" links send a reset email. Staff also need their authenticator code after resetting.
+- **Lost your authenticator app (super admin):** this is deliberately not fixable from the website. In Supabase, open Authentication, Users, find your user, and delete its factor (or ask a second super admin). Then log in and enrol a new authenticator.
+- **Super admin changes password:** Admin menu, My account.
+- **Support tools:** run `supabase/002_admin_tools.sql` and `supabase/003_fix_tools.sql` once on an existing project.

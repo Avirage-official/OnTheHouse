@@ -1222,3 +1222,65 @@ button.btn {
     flex-direction: column;
   }
 }
+
+/* fixes, links, forms */
+.linkbtn {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.rows li.stack {
+  display: block;
+}
+.rows li .line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.fix {
+  margin-top: 10px;
+}
+.fix summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.fix form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0 2px;
+}
+.fix select,
+.fix input,
+.panel.inline select {
+  font: inherit;
+  padding: 8px 10px;
+  border: var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.panel.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.btnrow.tight {
+  margin: 0;
+  align-items: center;
+}
+code {
+  background: var(--sun);
+  padding: 1px 6px;
+  border-radius: 6px;
+}

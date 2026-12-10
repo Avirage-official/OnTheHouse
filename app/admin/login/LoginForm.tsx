@@ -51,7 +51,8 @@ export default function LoginForm() {
       <button className="btn" type="submit" disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}
       </button>
-      {msg && <p className="notice" role="alert">{msg}</p>}
+      {msg && <p className="notice bad" role="alert">{msg}</p>}
+      <a className="linkbtn" href="/admin/forgot">Forgot password?</a>
     </form>
   );
 }

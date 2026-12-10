@@ -1,12 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import ForgotForm from "../auth/ForgotForm";
 
 type Mode = "login" | "signup" | null;
 
 export default function House() {
   const [mode, setMode] = useState<Mode>(null);
+  const router = useRouter();
   const [notice, setNotice] = useState("");
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -18,14 +26,53 @@ export default function House() {
 
   function toggle(next: Exclude<Mode, null>) {
     setNotice("");
+    setForgot(false);
     setMode((m) => (m === next ? null : next));
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setNotice(
-      "Accounts switch on once we connect the database. That's the very next step.",
-    );
+    const f = new FormData(e.currentTarget);
+    const email = String(f.get("email") ?? "").trim();
+    const password = String(f.get("password") ?? "");
+    setNotice("");
+    setBad(false);
+    if (!hasSupabaseEnv) {
+      setBad(true);
+      return setNotice("The house isn't connected yet. Try again soon.");
+    }
+    setBusy(true);
+    const supabase = createClient();
+    if (mode === "login") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      setBusy(false);
+      if (error) {
+        setBad(true);
+        return setNotice("That email and password don't match.");
+      }
+      router.push("/home");
+      router.refresh();
+      return;
+    }
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: String(f.get("name") ?? "").trim(), handle: String(f.get("handle") ?? "").trim() },
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/home`,
+      },
+    });
+    setBusy(false);
+    if (error) {
+      setBad(true);
+      return setNotice(error.message);
+    }
+    if (data.session) {
+      router.push("/home");
+      router.refresh();
+    } else {
+      setNotice("Almost in! Check your email and tap the link to open the door.");
+    }
   }
 
   return (
@@ -86,7 +133,8 @@ export default function House() {
       </div>
 
       <div id="door-panel" className="panel-wrap" aria-live="polite">
-        {mode && (
+        {mode === "login" && forgot && <ForgotForm onBack={() => setForgot(false)} />}
+        {mode && !(mode === "login" && forgot) && (
           <form className="panel" onSubmit={submit} key={mode}>
             {mode === "login" ? (
               <>
@@ -104,8 +152,11 @@ export default function House() {
                     required
                   />
                 </label>
-                <button className="btn" type="submit">
-                  Log in
+                <button className="btn" type="submit" disabled={busy}>
+                  {busy ? "Opening…" : "Log in"}
+                </button>
+                <button type="button" className="linkbtn" onClick={() => setForgot(true)}>
+                  Forgot password?
                 </button>
               </>
             ) : (
@@ -125,7 +176,7 @@ export default function House() {
                     type="password"
                     name="password"
                     autoComplete="new-password"
-                    minLength={8}
+                    minLength={10}
                     required
                   />
                 </label>
@@ -141,12 +192,12 @@ export default function House() {
                     work.
                   </span>
                 </label>
-                <button className="btn" type="submit">
-                  Create account
+                <button className="btn" type="submit" disabled={busy}>
+                  {busy ? "Building your room…" : "Create account"}
                 </button>
               </>
             )}
-            {notice && <p className="notice">{notice}</p>}
+            {notice && <p className={bad ? "notice bad" : "notice good"}>{notice}</p>}
           </form>
         )}
       </div>

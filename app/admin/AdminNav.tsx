@@ -10,6 +10,7 @@ const items: [string, string][] = [
   ["/admin/creators", "Creators"],
   ["/admin/settings", "Settings"],
   ["/admin/audit", "Audit log"],
+  ["/admin/password", "My account"],
 ];
 
 export default function AdminNav() {
