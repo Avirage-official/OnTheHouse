@@ -27,17 +27,17 @@ export default function ApplyBar({ gig }: { gig: G }) {
       p_campaign: gig.id, p_rights_accepted: rights, p_note: note.trim() || null, p_extra_sgd: n && n > 0 ? n : null,
     });
     if (error) { setErr(error.message); setBusy(false); return; }
-    router.push("/my-gigs");
+    router.push("/profile");
     router.refresh();
   }
 
-  const label = gig.status ? "View in My gigs" : gig.spots <= 0 ? "This gig is full" : "Apply for this gig";
+  const label = gig.status ? "View in your profile" : gig.spots <= 0 ? "This gig is full" : "Apply for this gig";
   return (
     <>
       <div className="sh-bar">
         <div className="sh-bar-price"><small>You pay</small><b>{gig.pays > 0 ? `$${gig.pays}` : "Free"}</b></div>
         {gig.status || gig.spots <= 0 ? (
-          gig.status ? <Link href="/my-gigs" className="sh-apply alt">{label}</Link> : <span className="sh-apply off">{label}</span>
+          gig.status ? <Link href="/profile" className="sh-apply alt">{label}</Link> : <span className="sh-apply off">{label}</span>
         ) : (
           <button type="button" className="sh-apply" onClick={() => setOpen(true)}>{label}</button>
         )}

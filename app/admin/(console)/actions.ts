@@ -112,6 +112,15 @@ export async function saveSettings(formData: FormData) {
   });
 }
 
+export async function saveCreatorsSwitch(formData: FormData) {
+  await run("/admin/settings", "Creators tab updated", async () => {
+    const on = s(formData, "creators_directory_enabled") === "1";
+    const supabase = await createClient();
+    const { error } = await supabase.from("app_settings").upsert({ key: "creators_directory_enabled", int_value: on ? 1 : 0 });
+    if (error) throw new Error(error.message);
+  });
+}
+
 // ---- Support fixes ----
 
 const back = (f: FormData, fallback: string) => {

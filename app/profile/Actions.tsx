@@ -19,16 +19,16 @@ export default function Actions({ claim, kind }: { claim: string; kind: "withdra
   }
 
   return (
-    <div className="mg-actions">
+    <div className="pr-actions">
       {kind === "counter" ? (
         <>
-          <button type="button" className="mg-btn go" disabled={busy} onClick={() => run("answer_counter", { p_claim: claim, p_accept: true })}>Accept</button>
-          <button type="button" className="mg-btn" disabled={busy} onClick={() => run("answer_counter", { p_claim: claim, p_accept: false })}>No thanks</button>
+          <button type="button" className="pr-btn go" disabled={busy} onClick={() => run("answer_counter", { p_claim: claim, p_accept: true })}>Accept</button>
+          <button type="button" className="pr-btn" disabled={busy} onClick={() => run("answer_counter", { p_claim: claim, p_accept: false })}>No thanks</button>
         </>
       ) : (
-        <button type="button" className="mg-btn" disabled={busy} onClick={() => run("withdraw_application", { p_claim: claim })}>Withdraw</button>
+        <button type="button" className="pr-btn" disabled={busy} onClick={() => run("withdraw_application", { p_claim: claim })}>Withdraw</button>
       )}
-      {err && <p className="mg-err" role="alert">{err}</p>}
+      {err && <p className="pr-err" role="alert">{err}</p>}
     </div>
   );
 }
