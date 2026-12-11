@@ -6,9 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 import { avatarUrl } from "@/lib/avatars";
 import { first } from "@/lib/format";
 import SignOutButton from "../admin/SignOutButton";
-import Scene from "../enter/Scene";
 import TabBar from "./TabBar";
+import ProfileTabs from "./ProfileTabs";
 import "./profile.css";
+import "./pr.css";
 
 export const metadata: Metadata = { title: "Profile · OnTheHouse", robots: { index: false, follow: false } };
 
@@ -79,122 +80,110 @@ export default async function ProfilePage() {
   const ttUrl = p.tiktok ? (/^https?:/i.test(p.tiktok) ? p.tiktok : `https://tiktok.com/@${p.tiktok.replace(/^@/, "")}`) : null;
   const interests: string[] = p.interests ?? [];
 
+  const initial = (p.full_name || handle || "?").trim().charAt(0).toUpperCase();
+  const videoRows = [
+    ...approvedClaims.map((c) => ({ id: c.id, venue: gigOf(c).venue || gigOf(c).title, sub: `Approved · ${day(c.accepted_at)}`, kind: "ok" as const, label: "Approved" })),
+    ...(fix && fixClaim ? [{ id: fix.id, venue: gigOf(fixClaim).venue || gigOf(fixClaim).title, sub: fix.note || "Please film it again.", kind: "bad" as const, label: "Needs a fix" }] : []),
+    ...(waiting > 0 ? [{ id: "waiting", venue: `${plural(waiting, "video")} with the venue`, sub: "Waiting for review", kind: "wait" as const, label: "Waiting" }] : []),
+  ];
+  const [latest, ...rest] = videoRows;
+  const total = approved + waiting + fixCount;
+
+  const videos = total === 0 ? (
+    <p className="pr-empty">Your first video will appear here once you hand one in.</p>
+  ) : (
+    <div className="pr-videos">
+      {latest && (
+        <article className="pr-feat">
+          <div className="pr-ph" aria-hidden="true"><span>{initial}</span></div>
+          <div className="pr-feat-b">
+            <div><small>Latest</small><h3>{latest.venue}</h3><p>{latest.sub}</p></div>
+            <div className="pr-right"><span className={`pr-st st-${latest.kind}`}>{latest.label}</span>{latest.kind === "ok" && <b>+1 point</b>}</div>
+          </div>
+        </article>
+      )}
+      <div className="pr-rows">
+        {rest.map((r) => (
+          <article key={r.id} className="pr-row">
+            <div className="pr-ph sm" aria-hidden="true" />
+            <div><h3>{r.venue}</h3><p>{r.sub}</p><span className={`pr-st st-${r.kind}`}>{r.label}</span></div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+
+  const gigPanel = active ? (
+    <section className="pr-ticket" aria-label="Your active gig">
+      <div className="pr-tk-top">
+        <span>Your gig</span>
+        <em>
+          {active.status === "accepted" && `Visit within ${plural(daysLeft(active.code_expires_at), "day")}`}
+          {active.status === "checked_in" && `Hand in within ${plural(daysLeft(active.submit_deadline), "day")}`}
+          {active.status === "submitted" && "With the venue"}
+          {active.status === "rejected" && `Fix by ${active.submit_deadline ? day(active.submit_deadline) : "the deadline"}`}
+        </em>
+      </div>
+      <h3>{gigOf(active).title}</h3>
+      {gigOf(active).venue && <p>{gigOf(active).venue}</p>}
+      {active.status === "accepted" && active.code && (
+        <div className="pr-code"><small>Show this to the waiter</small><b>{active.code}</b></div>
+      )}
+      {active.status === "checked_in" && <p className="pr-hint">You&apos;re checked in. Film it, then hand your video in before the deadline.</p>}
+    </section>
+  ) : (
+    <p className="pr-empty">No active gig. <Link href="/gigs">Browse gigs</Link></p>
+  );
+
+  const pointsPanel = (
+    <section aria-label="Points" className="pr-points">
+      <div className="pr-track" role="img" aria-label={`${points} points. Your account closes at minus 5.`}>
+        <div className="neg"><i style={{ width: `${Math.min(5, Math.max(0, -points)) * 20}%` }} /></div>
+        <div className="pos"><i style={{ width: `${Math.min(20, Math.max(0, points)) * 5}%` }} /></div>
+      </div>
+      <div className="pr-scale"><span>−5 closes</span><span>0</span><span>{points > 20 ? "+20 and climbing" : "+20"}</span></div>
+      <p className="pr-hint">Approved videos earn a point. A rejected video costs one. At −5 your account is reviewed and may be closed.</p>
+    </section>
+  );
+
+  const aboutPanel = (
+    <section className="pr-about" aria-label="About you">
+      {p.bio ? <p>{p.bio}</p> : <p className="pr-empty">Add a short bio so venues know your style.</p>}
+      {interests.length > 0 && <div className="pr-tags" aria-label="What you film">{interests.map((t) => <span key={t}>{t}</span>)}</div>}
+      <div className="pr-menu"><Link href="/forgot">Change password</Link><SignOutButton to="/enter" className="pr-out" /></div>
+    </section>
+  );
+
   return (
-    <main className="gl pf">
-      <div className="pf-fixed"><Scene door={false} /></div>
-
-      <div className="pf-wrap">
-        <section className="pf-hero" aria-label="Your photo">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Your profile photo" />
-          ) : (
-            <div className="pf-nophoto" />
-          )}
-          <div className="pf-shade" />
-          <div className="pf-name">
-            <h1>{p.full_name || handle}</h1>
-            <p>{handle ? `@${handle}` : ""}{handle && p.city ? " · " : ""}{p.city ?? ""}</p>
-          </div>
-          <Link href="/profile/edit" className="pf-gear" aria-label="Edit profile">
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z" /></svg>
-          </Link>
-        </section>
-
-        <div className="pf-col">
-          <section className="pf-glass pf-glance" aria-label="At a glance">
-            <div><b className={points < 0 ? "bad" : "good"}>{points > 0 ? `+${points}` : points}</b><span>Points</span></div>
-            <i />
-            <div><b>{approved}</b><span>Approved</span></div>
-            <i />
-            <div><b className="hot">{left === null ? "∞" : left}</b><span>{left === null ? "Gigs, no limit" : "Gigs left"}</span></div>
-          </section>
-
-          {p.bio && <p className="pf-bio">{p.bio}</p>}
-          <div className="pf-chips">
-            {igUrl && <a className="pf-chip" href={igUrl} target="_blank" rel="noopener noreferrer">Instagram</a>}
-            {ttUrl && <a className="pf-chip" href={ttUrl} target="_blank" rel="noopener noreferrer">TikTok</a>}
-            <Link className="pf-chip" href="/profile/edit">Edit profile</Link>
-          </div>
-          {interests.length > 0 && (
-            <div className="pf-tags" aria-label="What you film">{interests.map((t) => <span key={t}>{t}</span>)}</div>
-          )}
-
-          <section className="pf-ticket" aria-label="Your active gig">
-            {active ? (
-              <>
-                <div className="pf-tk-top">
-                  <span>Your gig</span>
-                  <em>
-                    {active.status === "accepted" && `Visit within ${plural(daysLeft(active.code_expires_at), "day")}`}
-                    {active.status === "checked_in" && `Hand in within ${plural(daysLeft(active.submit_deadline), "day")}`}
-                    {active.status === "submitted" && "With the venue"}
-                    {active.status === "rejected" && `Fix by ${active.submit_deadline ? day(active.submit_deadline) : "the deadline"}`}
-                  </em>
-                </div>
-                <h2>{gigOf(active).title}</h2>
-                {gigOf(active).venue && <p>{gigOf(active).venue}</p>}
-                {active.status === "accepted" && (
-                  <div className="pf-code">
-                    <div><small>Show this to the waiter</small><b>{active.code}</b></div>
-                  </div>
-                )}
-                {active.status === "checked_in" && <div className="pf-note">You&apos;re checked in. Film it, then hand your video in before the deadline.</div>}
-              </>
+    <main className="pr">
+      <div className="pr-cover" aria-hidden="true"><i /><u /></div>
+      <div className="pr-wrap">
+        <header className="pr-head">
+          <div className="pr-photo">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt="Your profile photo" />
             ) : (
-              <>
-                <div className="pf-tk-top"><span>Your gig</span></div>
-                <h2>No gig yet</h2>
-                <p>Gigs will show up here once you take one.</p>
-              </>
+              <span aria-hidden="true">{initial}</span>
             )}
-          </section>
-
-          <section className="pf-glass pf-card" aria-label="Points">
-            <div className="pf-card-h"><h2>Your points</h2></div>
-            <div className="pf-track" role="img" aria-label={`${points} points. Your account closes at minus 5.`}>
-              <div className="pf-neg"><i style={{ width: `${Math.min(5, Math.max(0, -points)) * 20}%` }} /></div>
-              <div className="pf-pos"><i style={{ width: `${Math.min(20, Math.max(0, points)) * 5}%` }} /></div>
+          </div>
+          <div className="pr-id">
+            <h1>{p.full_name || handle}</h1>
+            <p className="pr-sub">{handle ? `@${handle}` : ""}{handle && p.city ? " · " : ""}{p.city ?? ""}</p>
+            {p.bio && <p className="pr-bio">{p.bio}</p>}
+            <div className="pr-btns">
+              <Link href="/profile/edit" className="pr-btn dark">Edit profile</Link>
+              {igUrl && <a className="pr-btn" href={igUrl} target="_blank" rel="noopener noreferrer">Instagram</a>}
+              {ttUrl && <a className="pr-btn" href={ttUrl} target="_blank" rel="noopener noreferrer">TikTok</a>}
             </div>
-            <div className="pf-scale"><span>−5 closes</span><span>0</span><span>{points > 20 ? "+20 and climbing" : "+20"}</span></div>
-          </section>
-
-          <section className="pf-glass pf-card" aria-label="Your videos">
-            <div className="pf-card-h"><h2>Your videos</h2></div>
-            <div className="pf-three">
-              <div><b className="good">{approved}</b><span>Approved</span></div>
-              <div><b>{waiting}</b><span>Waiting</span></div>
-              <div><b className={fixCount ? "bad" : ""}>{fixCount}</b><span>Needs a fix</span></div>
-            </div>
-            {fix && fixClaim && (
-              <div className="pf-fix">
-                <b>{gigOf(fixClaim).venue || gigOf(fixClaim).title}</b>
-                <p>Venue note: {fix.note || "Please film it again."}</p>
-              </div>
-            )}
-            {approved + waiting + fixCount === 0 && <p className="pf-empty">Your first video will appear here.</p>}
-          </section>
-
-          {approvedClaims.length > 0 && (
-            <section className="pf-glass pf-card" aria-label="Where you've been">
-              <div className="pf-card-h"><h2>Where you&apos;ve been</h2></div>
-              <ul className="pf-list">
-                {approvedClaims.slice(0, 5).map((c) => (
-                  <li key={c.id}>
-                    <div><b>{gigOf(c).venue || gigOf(c).title}</b><span>Approved · {day(c.accepted_at)}</span></div>
-                    <em>+1</em>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section className="pf-glass pf-card pf-menu" aria-label="Settings">
-            <Link href="/profile/edit">Edit profile</Link>
-            <Link href="/forgot">Change password</Link>
-            <SignOutButton to="/enter" className="pf-out" />
-          </section>
-        </div>
+          </div>
+          <dl className="pr-stats" aria-label="At a glance">
+            <div><dt>Points</dt><dd className={points < 0 ? "bad" : "good"}>{points > 0 ? `+${points}` : points}</dd></div>
+            <div><dt>Approved</dt><dd>{approved}</dd></div>
+            <div><dt>{left === null ? "Gigs" : "Gigs left"}</dt><dd>{left === null ? "∞" : left}</dd></div>
+          </dl>
+        </header>
+        <ProfileTabs videoCount={total} videos={videos} gig={gigPanel} points={pointsPanel} about={aboutPanel} />
       </div>
       <TabBar />
     </main>
