@@ -79,10 +79,9 @@ export default function Home() {
               <span className="hl">good footage.</span>
             </h1>
             <p className="lede">
-              OnTheHouse brings venues and the creators who film them together,
-              with the brief, the terms and the deadlines agreed before anyone
-              sits down. The venue hosts the meal, and any money changes hands
-              at the venue, never through us.
+              OnTheHouse is where venues invite creators to a meal on the
+              house, and where creators agree exactly what they will film
+              before they sit down.
             </p>
             <div className="cta">
               <a className="btn" href="/enter">
