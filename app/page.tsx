@@ -3,33 +3,33 @@ import HeroVideo from "./HeroVideo";
 
 const steps = [
   {
-    title: "Pick a gig",
-    body: "Browse open gigs from venues. Every gig shows the offer, what we want on camera, and how long you get.",
+    title: "Find a place you'd like to film",
+    body: "Browse open gigs. Each one tells you what the venue is offering and what it would like to see on camera.",
     tag: "Free to browse",
   },
   {
-    title: "Read the brief, then say yes",
-    body: "Before you accept, you see exactly what the video needs: the shots, the length, the do's and the don'ts. No surprises after the meal.",
-    tag: "Expectations first",
+    title: "Read the brief, then apply",
+    body: "If a gig suits you, send an application. You can add a note or ask for something extra, and the venue decides whether it works for them.",
+    tag: "The venue says yes first",
   },
   {
-    title: "Show up with your code",
-    body: "Accepting gives you a code. Bring it to the venue within 7 days. The waiter checks it and taps start. That tap kicks off your shoot.",
+    title: "Collect your code",
+    body: "Once the venue agrees, you get a code that lasts 7 days. Take it along, and the waiter taps start when you arrive.",
     tag: "7 days to visit",
   },
   {
-    title: "Enjoy it. Film it.",
-    body: "Eat, drink, laugh, and shoot to the brief. Real moments beat perfect ones every time.",
-    tag: "The fun bit",
+    title: "Enjoy the meal and film it",
+    body: "Eat, drink, and film to the brief. Real moments usually beat polished ones.",
+    tag: "The fun part",
   },
   {
-    title: "Submit your video",
-    body: "Upload within 14 days of the waiter's tap. Our team reviews it against the brief.",
+    title: "Send in your video",
+    body: "You have 14 days from the waiter's tap to upload it. It gets checked against the brief.",
     tag: "14-day clock",
   },
   {
-    title: "Approved, or not quite",
-    body: "Approved: you earn a point and the venue shares your video on its Instagram. Not quite: you get a clear note and can resubmit while your clock is still running.",
+    title: "Approved, or a second go",
+    body: "Approved, and you earn a point and the venue can share your video. If something is off, you get a clear note and can try again while your clock is still running.",
     tag: "Clear notes, always",
   },
 ];
@@ -79,9 +79,9 @@ export default function Home() {
               <span className="hl">good footage.</span>
             </h1>
             <p className="lede">
-              OnTheHouse is where venues invite creators to a meal on the
-              house, and where creators agree exactly what they will film
-              before they sit down.
+              Venues are full of things worth filming, and plenty of creators
+              would love a proper reason to film them. We put the two together
+              and make sure everyone has read the same brief first.
             </p>
             <div className="cta">
               <a className="btn" href="/enter">
@@ -91,6 +91,9 @@ export default function Home() {
                 See how it works
               </a>
             </div>
+            <p className="vline">
+              Own a venue? <a href="#venues">Here is how it works for you.</a>
+            </p>
           </div>
           <div className="ticket-stage" aria-hidden="true">
             <div className="sticker s1">free table!</div>
@@ -140,10 +143,10 @@ export default function Home() {
       <section className="clock" id="clock">
         <div className="wrap">
           <p className="kicker">The clock</p>
-          <h2 className="sec-title">Two clocks. Both friendly.</h2>
+          <h2 className="sec-title">Two clocks, both reasonable.</h2>
           <p className="sec-lede">
-            Nobody wants a gig hanging around forever. Here is how the time
-            works, so you can plan your week.
+            Nobody wants a gig hanging around forever, so here is how the time
+            works.
           </p>
           <div className="lanes">
             <div className="lane">
@@ -153,9 +156,9 @@ export default function Home() {
                 <div className="c">Not used: code closes</div>
               </div>
               <p>
-                Accept a gig and your code is good for 7 days. If life gets in
-                the way, the code simply expires and the spot goes to someone
-                else. No points lost.
+                Once the venue agrees, your code lasts 7 days. If life gets in
+                the way, it simply expires and the spot goes to someone else.
+                No points are lost.
               </p>
             </div>
             <div className="lane">
@@ -166,9 +169,10 @@ export default function Home() {
                 <div className="c">Missed: account closed</div>
               </div>
               <p>
-                Your 14 days start the moment the waiter confirms you are
-                there. Submit in time and we review it. Miss the deadline and
-                your account is closed, so please do not ghost the host.
+                Your 14 days start when the waiter confirms you have arrived.
+                Hand the video in on time and it gets reviewed. Miss the
+                deadline and your account is closed, so please do not leave
+                your host hanging.
               </p>
             </div>
           </div>
@@ -178,10 +182,10 @@ export default function Home() {
       <section id="points">
         <div className="wrap">
           <p className="kicker">Points</p>
-          <h2 className="sec-title">Do good work. Keep your seat.</h2>
+          <h2 className="sec-title">Good work keeps your seat.</h2>
           <p className="sec-lede">
-            Every review moves your score. It is how we keep the best creators
-            and keep venues happy.
+            Every review moves your score, which is how we look after the
+            creators and the venues alike.
           </p>
 
           <div className="points">
@@ -219,7 +223,7 @@ export default function Home() {
             <div className="scale">
               <span>−5 · account closes</span>
               <span>0 · where everyone starts</span>
-              <span>+5 and climbing</span>
+              <span>+20 and beyond</span>
             </div>
           </div>
 
@@ -234,8 +238,8 @@ export default function Home() {
             <div className="rule">
               <em>−5</em>
               <div>
-                <strong>Five down closes the account</strong>
-                <span>We look at each case before we close anything.</span>
+                <strong>At −5 we take a look</strong>
+                <span>Every case is reviewed by a person before any account is closed.</span>
               </div>
             </div>
             <div className="rule">
@@ -262,23 +266,26 @@ export default function Home() {
             <p className="kicker" style={{ color: "var(--ink)" }}>
               For venues
             </p>
-            <h2 className="sec-title">Fill your tables. Fill your feed.</h2>
+            <h2 className="sec-title">Let a few creators show off your place.</h2>
             <ul className="vlist">
-              <li>Host creators and get real, fresh videos of your place.</li>
               <li>
-                We write the brief with you and review every video before you
-                see it.
+                Creators apply to your gigs, and you choose who you would like
+                to host.
+              </li>
+              <li>
+                You decide what the video should show, and each one is checked
+                against that brief.
               </li>
               <li>
                 Download approved videos and post them on your own Instagram.
               </li>
               <li>
-                Open or pause gigs any month. Not ready? Your venue stays
-                hidden.
+                Open or pause gigs whenever you like. Not ready yet? Your venue
+                stays hidden.
               </li>
               <li>
-                Your waiter taps one button to confirm a creator is in. That is
-                the whole job.
+                Your waiter taps one button to confirm a creator has arrived,
+                and that is their whole part.
               </li>
             </ul>
             <span className="soon">Venue sign-up opens soon</span>
@@ -311,7 +318,7 @@ export default function Home() {
 
       <section className="closing">
         <div className="wrap">
-          <h2>Good food tastes better with a story.</h2>
+          <h2>Somewhere nearby, a good place is waiting for a good video.</h2>
           <div className="cta">
             <a className="btn" href="#how">
               Start with step one

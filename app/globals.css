@@ -1301,3 +1301,6 @@ code {
 .hero-video::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,241,208,.88) 0%, rgba(255,241,208,.72) 55%, rgba(255,241,208,.96) 100%); }
 .hero h1 { font-size: clamp(42px, 5.4vw, 70px); line-height: 1.05; }
 .hero p.lede { max-width: 520px; font-size: 19px; }
+
+.vline { margin: 18px 0 0; font-size: 16px; }
+.vline a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

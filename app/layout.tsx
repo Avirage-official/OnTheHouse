@@ -18,7 +18,7 @@ const body = Karla({
 export const metadata: Metadata = {
   title: "OnTheHouse · Good places deserve good footage.",
   description:
-    "Venues invite creators to a meal on the house, and creators agree what they will film before they sit down.",
+    "Venues are full of things worth filming, and plenty of creators would love a proper reason to film them. We put the two together and make sure everyone has read the same brief first.",
 };
 
 export default function RootLayout({
