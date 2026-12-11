@@ -1,4 +1,5 @@
 import Logo from "./Logo";
+import HeroVideo from "./HeroVideo";
 
 const steps = [
   {
@@ -34,11 +35,11 @@ const steps = [
 ];
 
 const marquee = [
-  "Eat well",
-  "Film it",
-  "Share the joy",
-  "Small joys count",
-  "It's on the house",
+  "Good places",
+  "Good footage",
+  "Terms agreed first",
+  "Hosted by the venue",
+  "Reviewed by real people",
   "Good company",
 ];
 
@@ -46,6 +47,8 @@ export default function Home() {
   const ticker = [...marquee, ...marquee];
   return (
     <>
+      <div className="hero-stage">
+      <HeroVideo />
       <div className="wrap">
         <nav className="nav" aria-label="Main">
           <Logo />
@@ -71,15 +74,15 @@ export default function Home() {
         <header className="hero" id="top">
           <div>
             <h1>
-              Eat well.
+              Good places deserve
               <br />
-              Film it.
-              <br />
-              <span className="hl">On the house.</span>
+              <span className="hl">good footage.</span>
             </h1>
             <p className="lede">
-              Great venues host you. You share the joy on camera. Pick a gig,
-              show up, film it, and get approved.
+              OnTheHouse brings venues and the creators who film them together,
+              with the brief, the terms and the deadlines agreed before anyone
+              sits down. The venue hosts the meal, and any money changes hands
+              at the venue, never through us.
             </p>
             <div className="cta">
               <a className="btn" href="/enter">
@@ -100,6 +103,7 @@ export default function Home() {
             <div className="sticker s2">+1</div>
           </div>
         </header>
+      </div>
       </div>
 
       <div className="marquee" aria-hidden="true">
@@ -320,7 +324,7 @@ export default function Home() {
       <footer>
         <div className="wrap foot">
           <span>© OnTheHouse</span>
-          <span>Eat well. Film it. It&apos;s on the house.</span>
+          <span>Good places deserve good footage.</span>
         </div>
       </footer>
     </>
