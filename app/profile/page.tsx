@@ -214,6 +214,7 @@ export default async function ProfilePage() {
               <Link href="/profile/edit" className="pr-btn dark">Edit profile</Link>
               {igUrl && <a className="pr-btn" href={igUrl} target="_blank" rel="noopener noreferrer">Instagram</a>}
               {ttUrl && <a className="pr-btn" href={ttUrl} target="_blank" rel="noopener noreferrer">TikTok</a>}
+              <SignOutButton to="/enter" className="pr-btn" />
             </div>
           </div>
           <div className="pr-side">
