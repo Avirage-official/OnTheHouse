@@ -20,11 +20,8 @@ export default function Enter() {
   const [phase, setPhase] = useState<"pending" | "intro" | "open" | "done">("pending");
 
   useEffect(() => {
-    let seen = false;
-    try { seen = sessionStorage.getItem("oth-intro") === "1"; } catch {}
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (seen || calm) { setPhase("done"); return; }
-    try { sessionStorage.setItem("oth-intro", "1"); } catch {}
+    if (calm) { setPhase("done"); return; }
     setPhase("intro");
     const open = window.setTimeout(() => setPhase("open"), 2700);
     const done = window.setTimeout(() => setPhase("done"), 4400);
