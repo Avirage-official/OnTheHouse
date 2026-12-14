@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Scene from "../enter/Scene";
+import { Figure } from "../enter/Runner";
 
 type Initial = {
   handle: string; instagram: string; tiktok: string; bio: string; city: string;
@@ -16,6 +17,8 @@ type Props = {
 };
 
 const TAGS = ["Food", "Cafés", "Brunch", "Desserts", "Bars and nightlife", "Fine dining", "Street food", "Travel and stays", "Lifestyle", "Wellness"];
+const BIO_WORDS = 45;
+const wordCount = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 const IMAGES = ["", "step-1-welcome", "step-2-profile", "step-3-style", "step-4-first-gig"];
 
 // Crop to a centred square and shrink, so uploads stay small and fast.
@@ -39,6 +42,13 @@ export default function Onboarding(props: Props) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const [shake, setShake] = useState(0);
+  const words = wordCount(f.bio);
+  function onBio(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    const v = e.target.value;
+    if (wordCount(v) > BIO_WORDS) { setShake((n) => n + 1); return; }
+    setF((x) => ({ ...x, bio: v }));
+  }
   const set = (k: keyof Initial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setF((v) => ({ ...v, [k]: e.target.value }));
 
@@ -118,6 +128,7 @@ export default function Onboarding(props: Props) {
             </span>
           </div>
 
+          <div key={step} className={`ob-step s${step}`}>
           {step === 1 && (
             <>
               <h1 className="gl-title">Welcome{props.name ? `, ${props.name.split(" ")[0]}` : ""}</h1>
@@ -126,7 +137,10 @@ export default function Onboarding(props: Props) {
                 <li><b>14 days</b>to film and hand in your video</li>
                 <li><b>+1 / −1</b>points for approved or rejected</li>
               </ul>
-              <div className="ob-terms" tabIndex={0} aria-label="Creator terms">{props.terms.body || "Terms will appear here."}</div>
+              <div className="ob-termwrap">
+                <div className="ob-terms" tabIndex={0} aria-label="Creator terms">{props.terms.body || "Terms will appear here."}</div>
+                {agreed && <span className="ob-stamp" aria-hidden="true">Agreed</span>}
+              </div>
               <label className="ob-check">
                 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
                 <span>I&apos;ve read and agree to the terms{props.terms.version ? ` (version ${props.terms.version})` : ""}.</span>
@@ -137,9 +151,13 @@ export default function Onboarding(props: Props) {
           {step === 2 && (
             <>
               <h1 className="gl-title">Your profile</h1>
+              <div className="ob-pass" aria-hidden="true">
+                <span className="ob-pass-ph">{photo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={photo} alt="" /> : null}</span>
+                <span><b>{props.name || "Your name"}</b><i>{f.handle ? `@${f.handle.replace(/^@/, "")}` : "@handle"}{f.city ? ` · ${f.city}` : ""}</i></span>
+              </div>
               <div className="ob-photo">
                 <button type="button" className="ob-avatar" onClick={() => fileRef.current?.click()} aria-label="Choose a profile photo">
-                  {photo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={photo} alt="Your profile photo" /> : <span>Add photo</span>}
+                  {photo ? /* eslint-disable-next-line @next/next/no-img-element */ <img key={photo} className="ob-develop" src={photo} alt="Your profile photo" /> : <span>Add photo</span>}
                 </button>
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPick} />
                 <p>A clear photo of your face. Venues see it so staff know who&apos;s coming. Required.</p>
@@ -148,7 +166,10 @@ export default function Onboarding(props: Props) {
                 <label className="gl-field"><span className="gl-ico" aria-hidden="true">@</span><input value={f.handle} onChange={set("handle")} placeholder="your handle" aria-label="Handle" autoComplete="nickname" /></label>
                 <label className="gl-field"><span className="gl-ico" aria-hidden="true">Ig</span><input value={f.instagram} onChange={set("instagram")} placeholder="Instagram link or @name" aria-label="Instagram" /></label>
                 <label className="gl-field"><span className="gl-ico" aria-hidden="true">Tk</span><input value={f.tiktok} onChange={set("tiktok")} placeholder="TikTok link or @name" aria-label="TikTok" /></label>
-                <label className="gl-field tall"><textarea value={f.bio} onChange={set("bio")} maxLength={160} rows={2} placeholder="A short bio, 160 characters" aria-label="Bio" /></label>
+                <label key={`bio${shake}`} className={`gl-field tall ob-bio${shake ? " shake" : ""}`}>
+                  <textarea value={f.bio} onChange={onBio} maxLength={300} rows={5} placeholder="Tell venues a little about you and what you like to film." aria-label="Bio" />
+                  <span className={`ob-count${BIO_WORDS - words <= 5 ? " low" : ""}`}>{BIO_WORDS - words} words left</span>
+                </label>
                 <label className="gl-field"><span className="gl-ico" aria-hidden="true">#</span><input value={f.city} onChange={set("city")} placeholder="city" aria-label="City" autoComplete="address-level2" /></label>
                 <label className="gl-field"><span className="gl-ico" aria-hidden="true">+</span><input value={f.phone} onChange={set("phone")} placeholder="phone, optional" aria-label="Phone, optional" type="tel" autoComplete="tel" /></label>
               </div>
@@ -161,8 +182,8 @@ export default function Onboarding(props: Props) {
               <h1 className="gl-title">What do you film?</h1>
               <p className="ob-note">Pick up to 8. We show you the best matching gigs first.</p>
               <div className="ob-chips">
-                {TAGS.map((t) => (
-                  <button key={t} type="button" className={f.interests.includes(t) ? "on" : ""} aria-pressed={f.interests.includes(t)} onClick={() => toggle(t)}>{t}</button>
+                {TAGS.map((t, i) => (
+                  <button key={t} style={{ "--i": i } as React.CSSProperties} type="button" className={f.interests.includes(t) ? "on" : ""} aria-pressed={f.interests.includes(t)} onClick={() => toggle(t)}>{t}</button>
                 ))}
               </div>
             </>
@@ -171,6 +192,16 @@ export default function Onboarding(props: Props) {
           {step === 4 && (
             <>
               <h1 className="gl-title">You&apos;re in</h1>
+              <div className="ob-stage" aria-hidden="true">
+                <div className="ob-door">
+                  <i className="ob-glow" />
+                  <i className="ob-leaf"><b /></i>
+                </div>
+                <div className="ob-run"><div className="ob-run-f"><Figure /></div><i className="gl-dust d1" /><i className="gl-dust d2" /></div>
+                {Array.from({ length: 12 }, (_, i) => (
+                  <i key={i} className="ob-conf" style={{ "--a": `${i * 30 + 8}deg`, "--d": `${46 + (i % 3) * 18}px`, "--c": ["#e8432e", "#ffc72c", "#1e6b43", "#fff1d0"][i % 4] } as React.CSSProperties} />
+                ))}
+              </div>
               <div className="ob-summary">
                 <span className="ob-avatar small">{photo && /* eslint-disable-next-line @next/next/no-img-element */ <img src={photo} alt="" />}</span>
                 <div><b>{props.name || f.handle}</b><span>{f.handle} · {f.city || "Singapore"}</span></div>
@@ -182,6 +213,8 @@ export default function Onboarding(props: Props) {
               </ul>
             </>
           )}
+
+          </div>
 
           {err && <p className="gl-msg bad" role="alert">{err}</p>}
 

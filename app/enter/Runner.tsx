@@ -1,9 +1,7 @@
 // A small creator who sprints at the door, trips on the doorstep, and lies there for a moment.
-export default function Runner() {
+export function Figure() {
   return (
-    <div className="gl-lane" aria-hidden="true">
-      <div className="gl-run-x">
-        <div className="gl-run-fall">
+    <>
           <svg viewBox="0 0 64 100" width="88" height="137">
             <g className="gl-arm back" style={{ transformOrigin: "26px 33px" }}>
               <line x1="26" y1="33" x2="26" y2="58" stroke="#e0b088" strokeWidth="7" strokeLinecap="round" />
@@ -28,6 +26,16 @@ export default function Runner() {
           </svg>
           <span className="gl-star s1">✦</span>
           <span className="gl-star s2">✦</span>
+    </>
+  );
+}
+
+export default function Runner() {
+  return (
+    <div className="gl-lane" aria-hidden="true">
+      <div className="gl-run-x">
+        <div className="gl-run-fall">
+          <Figure />
         </div>
         <i className="gl-dust d1" /><i className="gl-dust d2" /><i className="gl-dust d3" />
       </div>
