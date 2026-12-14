@@ -176,8 +176,8 @@ export default function Onboarding(props: Props) {
                 <div><b>{props.name || f.handle}</b><span>{f.handle} · {f.city || "Singapore"}</span></div>
               </div>
               <ul className="ob-clock">
-                <li><b>1</b>pick a gig and tick the repost box</li>
-                <li><b>2</b>show your code to the waiter within 7 days</li>
+                <li><b>1</b>apply to a gig you like, and the venue replies</li>
+                <li><b>2</b>once they agree, show your code to the waiter within 7 days</li>
                 <li><b>3</b>film it and hand in the video within 14 days</li>
               </ul>
             </>
