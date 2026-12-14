@@ -9,6 +9,7 @@ import SignOutButton from "../admin/SignOutButton";
 import TabBar from "./TabBar";
 import ProfileTabs from "./ProfileTabs";
 import Actions from "./Actions";
+import AccountMenu from "./AccountMenu";
 import Visibility from "./Visibility";
 import "./profile.css";
 import "./pr.css";
@@ -195,6 +196,7 @@ export default async function ProfilePage() {
 
   return (
     <main className="pr">
+      <AccountMenu initial={initial} name={p.full_name || handle} />
       <div className="pr-cover" aria-hidden="true"><i /><u /></div>
       <div className="pr-wrap">
         <header className="pr-head">
@@ -214,7 +216,6 @@ export default async function ProfilePage() {
               <Link href="/profile/edit" className="pr-btn dark">Edit profile</Link>
               {igUrl && <a className="pr-btn" href={igUrl} target="_blank" rel="noopener noreferrer">Instagram</a>}
               {ttUrl && <a className="pr-btn" href={ttUrl} target="_blank" rel="noopener noreferrer">TikTok</a>}
-              <SignOutButton to="/enter" className="pr-btn" />
             </div>
           </div>
           <div className="pr-side">

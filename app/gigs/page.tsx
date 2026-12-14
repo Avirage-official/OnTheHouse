@@ -6,9 +6,11 @@ import { type Gig, TAGS, matchCount, signGigPhotos } from "@/lib/gigs";
 import { first } from "@/lib/format";
 import Scene from "../enter/Scene";
 import TabBar from "../profile/TabBar";
+import AccountMenu from "../profile/AccountMenu";
 import FilterBar from "./FilterBar";
 import GigCard from "./GigCard";
 import "../profile/profile.css";
+import "../profile/pr.css";
 import "./gigs.css";
 
 export const metadata: Metadata = { title: "Gigs · OnTheHouse", robots: { index: false, follow: false } };
@@ -23,7 +25,7 @@ export default async function GigsPage({ searchParams }: { searchParams: Promise
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/enter");
-  const { data: p } = await supabase.from("profiles").select("role,onboarded_at,interests").eq("id", user.id).maybeSingle();
+  const { data: p } = await supabase.from("profiles").select("role,onboarded_at,interests,full_name").eq("id", user.id).maybeSingle();
   if (!p) redirect("/enter");
   if (p.role !== "creator") redirect(p.role === "super_admin" || p.role === "reviewer" ? "/admin" : "/home");
   if (!p.onboarded_at) redirect("/onboarding");
@@ -58,6 +60,7 @@ export default async function GigsPage({ searchParams }: { searchParams: Promise
           </div>
         )}
       </div>
+      <AccountMenu initial={(p.full_name || "?").trim().charAt(0).toUpperCase()} name={p.full_name ?? undefined} />
       <TabBar active="gigs" />
     </main>
   );

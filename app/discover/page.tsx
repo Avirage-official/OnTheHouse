@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import TabBar from "../profile/TabBar";
+import AccountMenu from "../profile/AccountMenu";
 import DiscoverTabs from "./DiscoverTabs";
 import "../profile/profile.css";
 import "../profile/pr.css";
@@ -21,7 +22,7 @@ export default async function Discover() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/enter");
-  const { data: p } = await supabase.from("profiles").select("role,tier,onboarded_at").eq("id", user.id).maybeSingle();
+  const { data: p } = await supabase.from("profiles").select("role,tier,onboarded_at,full_name").eq("id", user.id).maybeSingle();
   if (!p) redirect("/enter");
   if (p.role !== "creator") redirect("/home");
   if (!p.onboarded_at) redirect("/onboarding");
@@ -98,6 +99,7 @@ export default async function Discover() {
         <p className="dc-sub">Venues on OnTheHouse, and other creators.</p>
         <DiscoverTabs venues={venuePanel} creators={creatorPanel} venueCount={venues.length} wip={!live} />
       </div>
+      <AccountMenu initial={(p.full_name || "?").trim().charAt(0).toUpperCase()} name={p.full_name ?? undefined} />
       <TabBar active="discover" />
     </main>
   );
