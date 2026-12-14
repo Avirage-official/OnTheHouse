@@ -1,12 +1,13 @@
 "use client";
 
 import "./enter.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { requestPasswordReset } from "../auth/actions";
 import Scene from "./Scene";
+import Runner from "./Runner";
 
 type Mode = "login" | "signup" | "forgot" | "venue";
 
@@ -15,6 +16,24 @@ export default function Enter() {
   const [mode, setMode] = useState<Mode>("login");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
+  // pending: not decided yet, intro: runner is on, open: card swings open, done: nothing animating
+  const [phase, setPhase] = useState<"pending" | "intro" | "open" | "done">("pending");
+
+  useEffect(() => {
+    let seen = false;
+    try { seen = sessionStorage.getItem("oth-intro") === "1"; } catch {}
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (seen || calm) { setPhase("done"); return; }
+    try { sessionStorage.setItem("oth-intro", "1"); } catch {}
+    setPhase("intro");
+    const open = window.setTimeout(() => setPhase("open"), 2700);
+    const done = window.setTimeout(() => setPhase("done"), 4400);
+    return () => { window.clearTimeout(open); window.clearTimeout(done); };
+  }, []);
+
+  function skip() {
+    if (phase === "intro") setPhase("open");
+  }
 
   function go(next: Mode) {
     setMsg(null);
@@ -65,12 +84,14 @@ export default function Enter() {
   }
 
   return (
-    <main className="gl">
+    <main className={`gl gl-ph-${phase}`} onPointerDown={skip} onKeyDown={skip}>
+      <noscript><style>{".gl-login, .gl-black { opacity: 1 !important; animation: none !important; }"}</style></noscript>
       <Scene />
+      {phase === "intro" && <Runner />}
 
       <a className="gl-back" href="/">← OnTheHouse</a>
 
-      <div className="gl-cluster">
+      <div className="gl-cluster" inert={phase === "pending" || phase === "intro"}>
         <div className="gl-left">
           <section className="gl-card gl-login" aria-live="polite">
             <div className="gl-top">
